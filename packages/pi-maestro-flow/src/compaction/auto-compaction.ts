@@ -455,7 +455,7 @@ export interface AutoCompactionState {
 }
 
 export interface AutoCompactionDependencies {
-  loadInternals?: () => Promise<PiCompactionInternals>;
+  loadInternals?: () => Promise<PiCompactionInternals | undefined>;
   readSettings?: (projectRoot: string) => CompactionSettings;
   arbiter?: CompactionArbiter;
   /** Test hook: override the watchdog/lease timeout (defaults to COMPACTION_LEASE_TIMEOUT_MS). */

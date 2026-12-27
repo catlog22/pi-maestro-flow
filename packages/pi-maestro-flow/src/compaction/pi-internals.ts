@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -9,15 +10,19 @@ export interface PiCompactionInternals {
   }): unknown;
 }
 
-let cachedInternals: Promise<PiCompactionInternals> | undefined;
+let cachedInternals: Promise<PiCompactionInternals | undefined> | undefined;
 
 /** Resolve Pi's own preparation logic so the guard cannot abort a non-compactable run. */
-export function loadPiCompactionInternals(): Promise<PiCompactionInternals> {
+export function loadPiCompactionInternals(): Promise<PiCompactionInternals | undefined> {
   if (!cachedInternals) {
     const load = (async () => {
       // Host aliases/virtual modules work even when the managed npm tree has no SDK.
       const { getPackageDir } = await import("@earendil-works/pi-coding-agent");
-      const module = await import(pathToFileURL(join(getPackageDir(), "dist", "core", "compaction", "compaction.js")).href);
+      const root = getPackageDir();
+      const file = join(root, "dist", "core", "compaction", "compaction.js");
+      // Bolt 将压缩逻辑编进宿主，没有独立模块时由 compact() 自己校验。
+      if (!existsSync(file) && existsSync(join(root, "pi-bolt.txt"))) return undefined;
+      const module = await import(pathToFileURL(file).href);
       if (typeof module.prepareCompaction !== "function") {
         throw new Error("Pi prepareCompaction() is unavailable");
       }

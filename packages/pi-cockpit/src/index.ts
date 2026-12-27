@@ -52,7 +52,7 @@ import { AgentOverlay } from "./agent-overlay.ts";
 import { registerQuietTools } from "./quiet-tools.ts";
 import { registerTeammateMessageRenderer } from "./teammate-message.ts";
 import { registerGuardedEditTool, registerNativeEditPolicy } from "./edit-guard.ts";
-import { navigateHostThemeSettings } from "./host-ui.ts";
+import { cockpitCommandNames, navigateHostThemeSettings } from "./host-ui.ts";
 import { ensureThinkingFolded, readHideThinkingBlock } from "./thinking-fold.ts";
 import { ThinkingFoldTimer } from "./thinking-timer.ts";
 import { shouldAnimateFrames, shouldAnimateSidebar, shouldRunTick, type TickPolicyState } from "./tick-policy.ts";
@@ -2750,10 +2750,8 @@ export default function (pi: ExtensionAPI): void {
 		}
 	};
 
-	// pi has no /theme command — the built-in picker is a submenu of /settings.
-	// Native /settings owns the theme and automatic light/dark pairing. The
-	// legacy shortcut retains its picker; it is never entered on unknown hosts.
-	pi.registerCommand("theme", {
+	const commandNames = cockpitCommandNames(config.usage.commandKey || "usage");
+	if (commandNames.theme) pi.registerCommand(commandNames.theme, {
 		description: "Theme settings — native /settings navigation; legacy hosts support preview and /theme <name>",
 		getArgumentCompletions: (prefix) => {
 			if (getPiHostMode(VERSION) !== "legacy") return null;
@@ -3092,8 +3090,7 @@ export default function (pi: ExtensionAPI): void {
 	// /usage (command key is configurable via config.usage.commandKey; registered
 	// at session_start so a commandKey change takes effect after /reload).
 	const registerUsageCommand = (): void => {
-		const key = config.usage.commandKey || "usage";
-		pi.registerCommand(key, {
+		pi.registerCommand(commandNames.usage, {
 			description: "Show quota, balance, and spend for configured usage providers",
 			handler: async (_args, ctx) => {
 				if (!config.usage.enabled) {

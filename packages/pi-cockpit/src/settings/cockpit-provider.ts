@@ -222,7 +222,7 @@ const CATALOGS = {
 		"cockpit.usage.barWidth": "Bar width",
 		"cockpit.usage.barWidth.description": "Characters per quota bar in the footer. Clamped to 4..16.",
 		"cockpit.usage.commandKey": "Command key",
-		"cockpit.usage.commandKey.description": "The /-command that opens the usage selector overlay. Requires /reload.",
+		"cockpit.usage.commandKey.description": "Command for the usage selector. Pi-Bolt reserves /usage and /theme; Cockpit uses /cockpit-usage instead. Requires /reload.",
 	},
 	"zh-CN": {
 		"cockpit.provider": "驾驶舱",
@@ -310,7 +310,7 @@ const CATALOGS = {
 		"cockpit.usage.barWidth": "进度条宽度",
 		"cockpit.usage.barWidth.description": "状态栏中每条配额条的字符宽度，钳制在 4..16。",
 		"cockpit.usage.commandKey": "命令键",
-		"cockpit.usage.commandKey.description": "打开用量选择器浮层的 /-命令。需执行 /reload 生效。",
+		"cockpit.usage.commandKey.description": "打开用量选择器的命令。Pi-Bolt 保留 /usage 和 /theme，Cockpit 改用 /cockpit-usage。需 /reload 生效。",
 	},
 } as const;
 

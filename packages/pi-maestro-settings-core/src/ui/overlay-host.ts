@@ -78,7 +78,7 @@ export function overlayHeightBudget(spec: OverlaySpec, termRows?: number): numbe
 export interface HostComponent {
 	render(width: number): string[];
 	handleInput?(data: string): void;
-	invalidate?(): void;
+	invalidate(): void;
 	focused?: boolean;
 	dispose?(): void;
 }

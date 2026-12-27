@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { VERSION } from "@earendil-works/pi-coding-agent";
@@ -11,7 +11,8 @@ const createAllToolDefinitions = (cwd: string) => Object.fromEntries([
 ].map((tool) => [tool.name, tool]));
 
 test("real native Cockpit entry defers decoration until binding, preserves active tools and theme delegation", async () => {
-	assert.ok(["0.99.0", "0.99.2"].includes(VERSION), `fixture verifies the installed public SDK (${VERSION})`);
+	const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+	assert.equal(VERSION, manifest.devDependencies["@earendil-works/pi-coding-agent"]);
 	const agentDir = mkdtempSync(join(tmpdir(), "cockpit-native-entry-"));
 	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
 	process.env.PI_CODING_AGENT_DIR = agentDir;
@@ -88,6 +89,7 @@ test("real native Cockpit entry defers decoration until binding, preserves activ
 			assert.match(footer.render(100).join("\n"), /\x1b\[32m/);
 			assert.doesNotMatch(footer.render(100).join("\n"), /\x1b\[31m/);
 		} finally { footer.dispose(); }
+		assert.ok(commands.has("usage"));
 		assert.equal(commands.get("theme").getArgumentCompletions("d"), null);
 		for (const args of ["", "light"]) {
 			draft = "";

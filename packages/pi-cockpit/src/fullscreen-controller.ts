@@ -20,6 +20,7 @@ const WHEEL_SCROLL_STEP = 3;
 const NEW_OUTPUT_HINT = "\u001b[7m ↑ {n} new · click to bottom \u001b[27m";
 
 type RenderFunction = TUI["render"];
+type RenderLines = ReturnType<RenderFunction>;
 type InputResult = { consume?: boolean; data?: string } | undefined;
 
 interface RenderMarker {
@@ -61,7 +62,7 @@ function clamp(value: number, minimum: number, maximum: number): number {
  * the main-screen document. Fields mirror TUI's render state; cast because they
  * are not part of the public surface.
  */
-function seedBaseline(tui: TUI, frame: string[], width: number): void {
+function seedBaseline(tui: TUI, frame: readonly string[], width: number): void {
 	const state = tui as unknown as {
 		previousLines: string[];
 		previousWidth: number;
@@ -71,7 +72,8 @@ function seedBaseline(tui: TUI, frame: string[], width: number): void {
 		cursorRow: number;
 		hardwareCursorRow: number;
 	};
-	state.previousLines = frame;
+	// Keep the host's mutable diff baseline separate from cached render output.
+	state.previousLines = frame.slice();
 	state.previousWidth = width;
 	state.previousHeight = Math.max(1, Math.trunc(tui.terminal.rows) || 1);
 	state.previousViewportTop = 0;
@@ -133,7 +135,7 @@ export function createFullscreenController(options: FullscreenControllerOptions 
 		}
 	};
 
-	const compose = (rendered: string[], terminalRows: number): string[] => {
+	const compose = (rendered: RenderLines, terminalRows: number): RenderLines => {
 		const startIndex = rendered.findIndex((line) => line.includes(EDITOR_START_SENTINEL));
 		if (startIndex < 0) return rendered;
 		const endIndex = rendered.findIndex((line, index) => index > startIndex && line.includes(EDITOR_END_SENTINEL));
@@ -259,7 +261,7 @@ export function createFullscreenController(options: FullscreenControllerOptions 
 
 		tui = nextTui;
 		originalRender = previousRender;
-		wrappedRender = function (this: TUI, width: number): string[] {
+		wrappedRender = function (this: TUI, width: number): RenderLines {
 			const rendered = previousRender.call(nextTui, width);
 			try {
 				return compose(rendered, nextTui.terminal.rows);

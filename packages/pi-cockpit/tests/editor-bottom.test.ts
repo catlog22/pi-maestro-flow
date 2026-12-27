@@ -8,11 +8,11 @@ import {
 } from "../src/editor-bottom.ts";
 import { createDynamicTuiReference } from "./dynamic-tui-reference.ts";
 
-function harness(rows = 10, content?: string[]) {
+function harness(rows = 10, content?: readonly string[]) {
 	const marker = createEditorBottomSentinel().render(80)[0]!;
 	let renderRequests = 0;
 	const terminal = { rows, columns: 100 };
-	const baseRender = (() => content ?? ["chat", marker, "editor", "footer"]) as TUI["render"];
+	const baseRender: TUI["render"] = () => content ?? ["chat", marker, "editor", "footer"];
 	const tui = {
 		terminal,
 		render: baseRender,
@@ -28,8 +28,9 @@ test("editor-bottom sentinel is invisible content owned by one widget row", () =
 	assert.ok(lines[0]);
 });
 
-test("enabled editor-bottom layout inserts elastic space before the editor block", () => {
-	const state = harness(10);
+test("enabled editor-bottom layout inserts elastic space without changing a frozen host frame", () => {
+	const marker = createEditorBottomSentinel().render(80)[0]!;
+	const state = harness(10, Object.freeze(["chat", marker, "editor", "footer"]));
 	const controller = createEditorBottomController();
 	controller.attach(state.tui);
 	controller.show();
@@ -79,11 +80,13 @@ test("duplicate attachment is rejected and exact restore preserves later render 
 });
 
 test("dispose restores the exact original renderer and is idempotent", () => {
-	const state = harness();
+	const cached = Object.freeze(["chat", "editor", "footer"]);
+	const state = harness(10, cached);
 	const controller = createEditorBottomController();
 	controller.attach(state.tui);
 	controller.show();
 	assert.notEqual(state.tui.render, state.baseRender);
+	assert.equal(state.tui.render(100), cached, "without the marker, pass through cached rows");
 	controller.dispose();
 	assert.equal(state.tui.render, state.baseRender);
 	controller.dispose();

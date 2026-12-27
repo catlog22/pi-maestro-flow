@@ -202,18 +202,20 @@ test("drag motion coalesces renders and skips unchanged clamped widths", () => {
 test("a narrow-render failure disables the split and retries the prior renderer at full width", () => {
 	const calls: number[] = [];
 	const errors: unknown[] = [];
-	const baseRender = ((width: number) => {
+	const cached = Object.freeze(["main"]);
+	const baseRender: TUI["render"] = (width) => {
 		calls.push(width);
 		if (width === 80) throw new Error("narrow failed");
-		return [`main:${width}`];
-	}) as TUI["render"];
+		return cached;
+	};
 	const harness = tuiHarness(120, baseRender);
 	const controller = createSplitPaneController({ onError: (error) => { errors.push(error); } });
 	controller.attach(harness.tui);
 	controller.show();
 
-	assert.deepEqual(harness.tui.render(120), ["main:120"]);
-	assert.deepEqual(calls, [80, 120]);
+	assert.equal(harness.tui.render(119), cached, "narrow render passes through cached rows");
+	assert.equal(harness.tui.render(120), cached, "fallback passes through cached rows");
+	assert.deepEqual(calls, [79, 80, 120]);
 	assert.equal(controller.isEnabled(), false);
 	assert.equal(errors.length, 1);
 	controller.dispose();

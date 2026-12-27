@@ -63,6 +63,22 @@ test("compaction preflight uses the Pi host when the managed npm tree has no SDK
   assert.ok(preparation.messagesToSummarize.length + preparation.turnPrefixMessages.length > 0);
 });
 
+test("bundled Bolt defers preflight to the host without resolving a private SDK file", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "pi-compaction-bolt-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const entry = join(root, "pi-internals.ts");
+  await copyFile(new URL("../src/compaction/pi-internals.ts", import.meta.url), entry);
+  const jiti = createJiti(import.meta.url, {
+    moduleCache: false,
+    tryNative: false,
+    virtualModules: { "@earendil-works/pi-coding-agent": { getPackageDir: () => root } },
+  });
+  const { loadPiCompactionInternals } = await jiti.import(entry);
+  await assert.rejects(loadPiCompactionInternals(), /compaction\.js/);
+  await writeFile(join(root, "pi-bolt.txt"), "Pi-Bolt 1.7.3 (Pi 1.11.0)");
+  assert.equal(await loadPiCompactionInternals(), undefined);
+});
+
 test("compaction preflight uses host virtual modules without resolving an SDK package", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "pi-compaction-virtual-"));
   t.after(() => rm(root, { recursive: true, force: true }));

@@ -11,7 +11,7 @@ const createAllToolDefinitions = (cwd: string) => Object.fromEntries([
 ].map((tool) => [tool.name, tool]));
 import { registerGuardedEditTool, registerNativeEditPolicy } from "../src/edit-guard.ts";
 import { registerQuietTools, toolCallLine, toolResultLine, toolResultCard } from "../src/quiet-tools.ts";
-import { navigateHostThemeSettings } from "../src/host-ui.ts";
+import { cockpitCommandNames, navigateHostThemeSettings } from "../src/host-ui.ts";
 import { DEFAULT_CONFIG } from "../src/types.ts";
 import { memoizedLines } from "../src/render-memo.ts";
 
@@ -94,6 +94,17 @@ test("UTF8 tool_call policy blocks direct and nested edit without mutating nativ
 			assert.match(result.reason, /Native edit does not support occurrence.*unique surrounding oldText/);
 		}
 	} finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("Bolt keeps its built-ins and Cockpit keeps custom usage names", (t) => {
+	const dir = mkdtempSync(join(tmpdir(), "cockpit-host-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	assert.deepEqual(cockpitCommandNames("usage", dir), { theme: "theme", usage: "usage" });
+	writeFileSync(join(dir, "pi-bolt.txt"), "Pi-Bolt 1.7.3 (Pi 1.11.0)");
+	for (const reserved of ["theme", "usage"]) {
+		assert.deepEqual(cockpitCommandNames(reserved, dir), { theme: undefined, usage: "cockpit-usage" });
+	}
+	assert.equal(cockpitCommandNames("quota", dir).usage, "quota");
 });
 
 test("native theme entry only offers /settings, preserves draft and never disables auto sync", () => {

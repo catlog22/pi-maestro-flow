@@ -121,9 +121,11 @@ const SPECS: ToolSpec[] = [
 		arg: (a) => shortenPath(a.path || ""),
 		summary: (r) => {
 			const c = r.content[0];
-			if (r.content.some((block: any) => block.type === "image")) return "image";
-			const lines = c?.type === "text" ? c.text.split("\n").length : 0;
 			const d = r.details as ReadToolDetails | undefined;
+			if (r.content.some((block: any) => block.type === "image")) {
+				return d?.imageUnsupportedByModel ? "image · unsupported by model" : "image";
+			}
+			const lines = c?.type === "text" ? c.text.split("\n").length : 0;
 			let s = `${lines}L`;
 			if (d?.truncation?.truncated) s += `/${d.truncation.totalLines}L`;
 			return s;

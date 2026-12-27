@@ -14,6 +14,22 @@ export interface NativeChildOptions {
   model?: string;
 }
 
+function parsePiChildVersion(output: string): string | undefined {
+  // Remove the line terminator, not extra output or whitespace around a version.
+  const line = output.replace(/\r?\n$/, "");
+  if (/[\r\n\u2028\u2029]/.test(line)) return undefined;
+  if (getPiHostMode(line) !== "unknown") return line;
+
+  const banner = (/^Pi-Bolt (?<bolt>[^,\s]+), Pi (?<pi>[^,\s]+), [a-z][a-z0-9]*-[a-z][a-z0-9]*, JIT (?:on|off)$/.exec(line)
+    ?? /^(?<pi>[^,\s]+) \(Pi-Bolt (?<bolt>[^,\s]+), [a-z][a-z0-9]*-[a-z][a-z0-9]*, JIT (?:on|off)\)$/.exec(line))?.groups;
+  if (!banner) return undefined;
+
+  // The wrapper must be stable too, but Pi's support thresholds apply only to the embedded Pi.
+  const wrapper = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(banner.bolt);
+  if (!wrapper || !wrapper.slice(1, 4).every((part) => Number.isSafeInteger(Number(part)))) return undefined;
+  return getPiHostMode(banner.pi) !== "unknown" ? banner.pi : undefined;
+}
+
 /** Probe the chosen executable, never the parent's imported SDK version. */
 export async function probePiChildVersion(command: string, argsPrefix: readonly string[], cwd: string, env: NodeJS.ProcessEnv, timeoutMs = 5000): Promise<string | undefined> {
   return await new Promise((resolve) => {
@@ -39,7 +55,7 @@ export async function probePiChildVersion(command: string, argsPrefix: readonly 
       clearTimeout(timer);
       child.stdout?.removeAllListeners("data");
       child.stdout?.destroy();
-      resolve(version && getPiHostMode(version) !== "unknown" ? version : undefined);
+      resolve(version);
     };
     const reclaim = (): void => {
       if (settled || reclaiming) return;
@@ -68,7 +84,7 @@ export async function probePiChildVersion(command: string, argsPrefix: readonly 
       if (Buffer.byteLength(output) > 4096) reclaim();
     });
     child.once("close", (code) => {
-      if (!reclaiming) settle(code === 0 ? output.trim() : undefined);
+      if (!reclaiming) settle(code === 0 ? parsePiChildVersion(output) : undefined);
     });
   });
 }

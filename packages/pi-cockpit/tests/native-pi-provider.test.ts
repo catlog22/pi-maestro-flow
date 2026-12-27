@@ -80,6 +80,36 @@ test("read reports defaults, global and project overrides with effective merge",
 	}
 });
 
+test("cache-miss notices follow the SDK migration and preserve sibling and inherited settings", async () => {
+	const sandbox = tempSandbox();
+	try {
+		const key = "showCacheMissNotices";
+		const globalSettings = { showCacheMissNotices: true };
+		writeFileSync(sandbox.globalPath, JSON.stringify(globalSettings));
+		writeFileSync(sandbox.projectPath, JSON.stringify({
+			showCacheMissNotices: true,
+			notices: { cacheMisses: false, cacheWarming: false, futureNotice: true },
+		}));
+		const provider = providerAt(sandbox);
+		const effective = async () => (await provider.read({ context })).effective.values.find((entry) => entry.key === key);
+		assert.equal((await effective())?.value, false);
+		const save = async (transactionId: string, change: SettingsChange) => {
+			const prepared = await provider.prepare!({ context, transactionId, changes: [change] });
+			assert.equal(prepared.prepared, true);
+			await provider.commit!({ context, transactionId, prepareToken: prepared.prepareToken! });
+			return JSON.parse(readFileSync(sandbox.projectPath, "utf8"));
+		};
+		const siblings = { cacheWarming: false, compactionCosts: true, reasoningDrops: true, futureNotice: true };
+		assert.deepEqual(await save("set", setChange(key, true, "project")), { notices: { ...siblings, cacheMisses: true } });
+		assert.deepEqual(await save("unset", { operation: "unset", key, scope: "project" }), { notices: siblings });
+		assert.equal((await effective())?.scope, "global");
+		assert.equal((await effective())?.value, true);
+		assert.deepEqual(JSON.parse(readFileSync(sandbox.globalPath, "utf8")), globalSettings);
+	} finally {
+		rmSync(sandbox.directory, { recursive: true, force: true });
+	}
+});
+
 test("prepare+commit writes to the scoped file and preserves unknown keys", async () => {
 	const sandbox = tempSandbox();
 	try {

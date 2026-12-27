@@ -13,13 +13,13 @@ interface FakeHarness {
 	renders: number;
 	inputHandler?: (data: string) => unknown;
 	/** Render through the current (possibly wrapped) tui.render. */
-	render(): string[];
+	render(): ReturnType<TUI["render"]>;
 	setRows(rows: number): void;
 	attachInput(handler: ((data: string) => unknown) | undefined): void;
 	wasForceRendered(): boolean;
 }
 
-function makeHarness(build: () => string[], rows = 20): FakeHarness {
+function makeHarness(build: () => readonly string[], rows = 20): FakeHarness {
 	const writes: string[] = [];
 	let currentBuild = build;
 	let currentRows = rows;
@@ -123,9 +123,9 @@ test("controller becomes inactive when another owner replaces its render wrapper
 	controller.dispose();
 });
 
-test("compose pads short transcript to exactly terminal rows with editor+chrome fixed at bottom", () => {
-	const transcript = ["a", "b", "c"];
-	const harness = makeHarness(() => buildLines(transcript, EDITOR_BLOCK, CHROME), 20);
+test("compose pads a frozen transcript frame to exactly terminal rows with editor+chrome fixed at bottom", () => {
+	const cached = Object.freeze(buildLines(["a", "b", "c"], EDITOR_BLOCK, CHROME));
+	const harness = makeHarness(() => cached, 20);
 	const controller = createFullscreenController({});
 	controller.attach(harness.tui);
 	const output = harness.render();
@@ -332,12 +332,16 @@ test("resize re-clamps without corrupting the fixed editor", () => {
 	controller.dispose();
 });
 
-test("missing editor markers fall back to passthrough without crashing", () => {
-	const harness = makeHarness(() => ["header", "chat", "no markers"], 20);
+test("missing editor markers pass through frozen host rows without aliasing the diff baseline", () => {
+	const cached = Object.freeze(["header", "chat", "no markers"]);
+	const harness = makeHarness(() => cached, 20);
 	const controller = createFullscreenController({});
 	controller.attach(harness.tui);
-	const output = harness.render();
-	assert.deepEqual(output, ["header", "chat", "no markers"], "passthrough unchanged");
+	assert.equal(harness.render(), cached, "passthrough retains the cached array");
+	assert.ok("previousLines" in harness.tui);
+	assert.deepEqual(harness.tui.previousLines, cached);
+	assert.notEqual(harness.tui.previousLines, cached, "the mutable baseline does not borrow host rows");
+	assert.equal(Object.isFrozen(harness.tui.previousLines), false);
 	controller.dispose();
 });
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import type { ChildProcess } from "node:child_process";
+import { spawn as spawnProcess, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -13,12 +13,21 @@ import { assertVirtualChildRouter, nativeChildBuiltinArgs, probePiChildVersion }
 import { registerTeammateChildExtension } from "../src/runs/child-extensions.ts";
 import { runSingleTeammate, sendRpcMessageWithReceipt } from "../src/runs/execution.ts";
 import { PiRpcDriver } from "../src/remote/pi-rpc-driver.ts";
+import type { ResolvedRemoteTarget } from "../src/remote/types.ts";
 import type { AgentProgress } from "../src/shared/types.ts";
 import { adaptPiRuntimeSignalV2 } from "../src/runtime-v2/adapters.ts";
 import { parseRuntimeEventV2 } from "../src/runtime-v2/validation.ts";
 
 const line = (value: unknown) => JSON.stringify(value) + "\n";
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const boltVersionBanner = "Pi-Bolt 1.7.3, Pi 1.11.0, darwin-arm64, JIT off";
+const olderBoltVersionBanner = "1.5.2 (Pi-Bolt 1.2.1, darwin-arm64, JIT off)";
+const prereleaseBoltVersionBanner = "Pi-Bolt 1.7.3-rc.1, Pi 1.11.0, darwin-arm64, JIT off";
+
+function probeVersionOutput(output: string, cwd = process.cwd(), exitCode = 0) {
+  const args = ["-e", "process.stdout.write(process.argv[1]); process.exitCode = Number(process.argv[2]);", "--", output, String(exitCode)];
+  return probePiChildVersion(process.execPath, args, cwd, process.env);
+}
 
 test("control exposure is native-only and unrelated callable tools are preserved", () => {
   for (const name of ["structured_output", "teammate", "teammate-send", "observe", "workspace-window", "remote-worker"]) {
@@ -86,6 +95,41 @@ test("native child builtins respect actual version, disabled settings and restri
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("child version probing accepts plain Pi and extracts only Pi from both Bolt banners", async () => {
+  for (const [output, version] of [
+    ["1.12.0\n", "1.12.0"],
+    ["0.98.0+build.1\r\n", "0.98.0+build.1"],
+    [`${boltVersionBanner}\n`, "1.11.0"],
+    [`${olderBoltVersionBanner}\r\n`, "1.5.2"],
+    ["Pi-Bolt 1.7.3+build.1, Pi 0.98.0, linux-x64, JIT on", "0.98.0"],
+  ]) {
+    assert.equal(await probeVersionOutput(output), version, JSON.stringify(output));
+  }
+});
+
+test("child version probing fails closed for unrecognized, multiline, malformed or failed output", async () => {
+  for (const output of [
+    "", "unknown", "0.86.999", "1.11.0-rc.1", "01.11.0", " 1.11.0",
+    "\n1.11.0\n", "1.11.0\n\n", `${boltVersionBanner}\nwarning`, `${olderBoltVersionBanner}\u2028`,
+    "Pi-Bolt 1.7.3, darwin-arm64, JIT off",
+    boltVersionBanner.replace("1.11.0", "0.86.999"),
+    boltVersionBanner.replace("1.11.0", "1.11.0-rc.1"),
+    olderBoltVersionBanner.replace("1.5.2", "1.5.2-rc.1"),
+    prereleaseBoltVersionBanner,
+    olderBoltVersionBanner.replace("1.2.1", "1.2.1-rc.1"),
+    boltVersionBanner.replace("1.7.3", "01.7.3"),
+    olderBoltVersionBanner.replace("1.2.1", "1.2"),
+    boltVersionBanner.replace("1.7.3", "9007199254740992.7.3"),
+    boltVersionBanner.replace("darwin-arm64", "darwin"),
+    boltVersionBanner.replace("JIT off", "JIT unknown"),
+    `${olderBoltVersionBanner} extra`, olderBoltVersionBanner.slice(0, -1),
+  ]) {
+    assert.equal(await probeVersionOutput(output), undefined, JSON.stringify(output));
+  }
+  assert.equal(await probeVersionOutput(boltVersionBanner, process.cwd(), 1), undefined, "nonzero exit");
+  assert.equal(await probePiChildVersion(path.resolve("missing-pi-version-binary"), [], process.cwd(), process.env), undefined, "spawn error");
+});
+
 test("child version probing does not block the host event loop", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "native-version-probe-"));
   const script = path.join(root, "slow-version.mjs");
@@ -102,7 +146,7 @@ test("child version probing does not block the host event loop", async () => {
 test("version probe timeout reclaims the owned child before resolving", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "native-version-timeout-"));
   const script = path.join(root, "hung-version.mjs");
-  fs.writeFileSync(script, "setInterval(() => {}, 1000)");
+  fs.writeFileSync(script, `console.log(${JSON.stringify(boltVersionBanner)}); setInterval(() => {}, 1000)`);
   try {
     const started = Date.now();
     assert.equal(await probePiChildVersion(process.execPath, [script], root, process.env, 50), undefined);
@@ -140,7 +184,7 @@ test("virtual dispatch reaches inherited router preflight without falling back t
     });
     return child;
   }) as any;
-  const run = (childPiVersion: string) => runSingleTeammate({ agent: "general", task: "route", context: "fork", model: "router/dynamic" }, {
+  const run = (childPiVersion: string | undefined) => runSingleTeammate({ agent: "general", task: "route", context: "fork", model: "router/dynamic" }, {
     baseCwd: root, spawnChildProcess: spawn, childPiVersion, virtualModelIds: ["router/dynamic"], modelCapabilities: [{ id: "physical/model" }],
   });
   try {
@@ -154,7 +198,11 @@ test("virtual dispatch reaches inherited router preflight without falling back t
       assert.equal(legacy.exitCode, 1);
       assert.equal(spawns, 0);
       assert.match(legacy.messages[0]!.content, /verified native virtual-router/);
-      const native = await run("0.99.0");
+      const unverified = await run(await probeVersionOutput(prereleaseBoltVersionBanner, root));
+      assert.equal(unverified.exitCode, 1);
+      assert.equal(spawns, 0);
+      assert.match(unverified.messages.map((message) => message.content).join("\n"), /verified native virtual-router/);
+      const native = await run(await probeVersionOutput(olderBoltVersionBanner, root));
       assert.equal(native.exitCode, 0);
       assert.equal(spawns, 1);
       assert.equal(argv[argv.indexOf("--model") + 1], "router/dynamic");
@@ -259,8 +307,10 @@ test("native local RPC accepts only the matching command response and does not c
     });
     return child;
   }) as any;
+  const childPiVersion = await probeVersionOutput(boltVersionBanner);
+  assert.equal(childPiVersion, "1.11.0");
   let settled = false;
-  const result = runSingleTeammate({ agent: "general", task: "start", context: "fork" }, { baseCwd: process.cwd(), childPiVersion: "0.99.0", spawnChildProcess: spawn }).then((value) => { settled = true; return value; });
+  const result = runSingleTeammate({ agent: "general", task: "start", context: "fork" }, { baseCwd: process.cwd(), childPiVersion, spawnChildProcess: spawn }).then((value) => { settled = true; return value; });
   await delay(20);
   let accepted = false;
   const receipt = sendRpcMessageWithReceipt(childStdin!, "later", "follow_up").then((value) => { accepted = true; return value; });
@@ -275,27 +325,45 @@ test("native local RPC accepts only the matching command response and does not c
   await result;
 });
 
-test("remote RPC uses command-id disposition: handled converges initial input, follow-up acceptance is not completion", async () => {
-  for (const disposition of ["handled", "queued", undefined] as const) {
+test("remote RPC loads builtins only for a verified child and keeps command-id disposition independent", async () => {
+  for (const { disposition, banner, expectedBuiltins } of [
+    { disposition: "handled", banner: boltVersionBanner, expectedBuiltins: ["builtin:tool-search"] },
+    { disposition: "queued", banner: olderBoltVersionBanner, expectedBuiltins: ["builtin:tool-search"] },
+    { disposition: undefined, banner: prereleaseBoltVersionBanner, expectedBuiltins: [] },
+  ]) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "native-rpc-"));
     const script = path.join(root, "fake.mjs");
     fs.writeFileSync(script, `import readline from 'node:readline';
-      readline.createInterface({input:process.stdin}).on('line', line => {
+      if (process.argv.includes('--version')) console.log(${JSON.stringify(banner)});
+      else readline.createInterface({input:process.stdin}).on('line', line => {
         const c=JSON.parse(line);
         if(c.type==='abort') return;
         const d=c.type==='prompt' ? ${JSON.stringify(disposition === "handled" ? "handled" : "started")} : ${JSON.stringify(disposition) ?? "undefined"};
         process.stdout.write(JSON.stringify({type:'response',id:c.id,command:c.type,success:true,data:d===undefined?{}:{disposition:d}})+'\\n');
       });`);
-    const target: any = { id: "local/pi", cwd: root, driver: "pi-rpc", command: [process.execPath, script], hostConfig: { host: "localhost", user: "test", port: 22, hostKeySha256: "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" } };
-    const driver = new PiRpcDriver({ scratchRoot: path.join(root, "scratch"), cancelGraceMs: 20 });
+    const target: ResolvedRemoteTarget = {
+      id: "local/pi", host: "local", cwd: root, driver: "pi-rpc",
+      command: [process.execPath, script, "--no-extensions", "--tools", "tool_search"],
+      env: ["PI_CODING_AGENT_DIR"],
+      hostConfig: { host: "localhost", user: "test", port: 22, hostKeySha256: "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
+    };
+    let argv: readonly string[] = [];
+    const driver = new PiRpcDriver({ scratchRoot: path.join(root, "scratch"), cancelGraceMs: 20,
+      spawnChild(command, args, options) {
+        argv = args;
+        return spawnProcess(command, args, options);
+      },
+    });
     try {
       const handle = await driver.start({ commandId: "start", targetId: target.id, monitorOwnerNonce: "owner", name: "test", objective: "input", cwd: root, driver: "pi-rpc", command: target.command }, { workerId: "worker", instanceNonce: "instance", target, signal: new AbortController().signal });
+      assert.deepEqual(argv.filter((arg) => arg.startsWith("builtin:")), expectedBuiltins);
       if (disposition === "handled") {
         const events = [];
         for await (const event of handle.events()) events.push(event);
-        assert.equal(events.at(-1)?.type, "run/result");
-        assert.equal((events.at(-1) as any).nativeStatus, "prompt-handled");
-        assert.equal((events.at(-1) as any).status, "failed", "handled acceptance does not invent a model completion");
+        const result = events.at(-1);
+        assert.ok(result?.type === "run/result");
+        assert.equal(result.nativeStatus, "prompt-handled");
+        assert.equal(result.status, "failed", "handled acceptance does not invent a model completion");
       } else {
         const receipt = await handle.input({ commandId: "exact-follow", ...handle.capture, mode: "follow_up", message: "later" });
         assert.equal(receipt.disposition, disposition ?? "legacy-accepted");

@@ -12,7 +12,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { CONFIG_DIR_NAME, getAgentDir } from "@earendil-works/pi-coding-agent";
+import { CONFIG_DIR_NAME, getAgentDir, SettingsManager } from "@earendil-works/pi-coding-agent";
 import {
 	SETTINGS_ANNOUNCE_EVENT,
 	SETTINGS_DISCOVER_EVENT,
@@ -57,6 +57,7 @@ const properLockfile = require("proper-lockfile") as {
 const PROVIDER_ID = "pi-native";
 const PROVIDER_VERSION = "1.0.0";
 const GLOBAL_RESOURCE_ID = "settings.json";
+const hasNoticeSettings = typeof SettingsManager.prototype.getNotices === "function";
 
 type NativeSettingKey = (typeof CONFIG_KEYS)[number];
 
@@ -670,19 +671,28 @@ function revision(scope: SettingsScope, path: string, content: string): Settings
 function applyChanges(raw: Record<string, unknown>, changes: readonly SettingsChange[]): Record<string, unknown> {
 	const next: Record<string, unknown> = { ...raw };
 	for (const change of changes) {
-		if (change.operation === "unset") delete next[change.key];
-		else setNested(next, change.key, change.value);
+		if (change.key === "showCacheMissNotices" && hasNoticeSettings) {
+			// 由宿主迁移旧开关影响的其余通知，保留各自已有的显式设置。
+			if (typeof next.showCacheMissNotices === "boolean") {
+				next.notices = SettingsManager.inMemory(next).getSettings().notices;
+				delete next.showCacheMissNotices;
+			}
+			setNested(next, "notices.cacheMisses", change.operation === "set" ? change.value : undefined);
+		} else {
+			setNested(next, change.key, change.operation === "set" ? change.value : undefined);
+		}
 	}
 	return next;
 }
 
-function setNested(target: Record<string, unknown>, dottedKey: string, value: JsonValue): void {
+function setNested(target: Record<string, unknown>, dottedKey: string, value: JsonValue | undefined): void {
 	const segments = dottedKey.split(".");
 	let cursor = target;
 	for (let index = 0; index < segments.length - 1; index++) {
 		const segment = segments[index]!;
 		const existing = cursor[segment];
 		if (!existing || typeof existing !== "object" || Array.isArray(existing)) {
+			if (value === undefined) return;
 			const created: Record<string, unknown> = {};
 			cursor[segment] = created;
 			cursor = created;
@@ -690,10 +700,15 @@ function setNested(target: Record<string, unknown>, dottedKey: string, value: Js
 			cursor = existing as Record<string, unknown>;
 		}
 	}
-	cursor[segments[segments.length - 1]!] = value;
+	const key = segments[segments.length - 1]!;
+	if (value === undefined) delete cursor[key];
+	else cursor[key] = value;
 }
 
 function getValue(raw: Record<string, unknown>, dottedKey: string): JsonValue | undefined {
+	if (dottedKey === "showCacheMissNotices" && hasNoticeSettings) {
+		return getValue(raw, "notices.cacheMisses") ?? (typeof raw.showCacheMissNotices === "boolean" ? raw.showCacheMissNotices : undefined);
+	}
 	let cursor: unknown = raw;
 	for (const segment of dottedKey.split(".")) {
 		if (!cursor || typeof cursor !== "object" || Array.isArray(cursor)) return undefined;

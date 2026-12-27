@@ -638,8 +638,8 @@ test("restore sets logDir for shell loops", () => {
 // results survive session shutdown.
 test("shell execution writes run logs", async () => {
   const source = await readFile(new URL("../src/tools/loop.ts", import.meta.url), "utf8");
-  assert.match(source, /run-\$\{job\.runCount \+ 1\}\.log/, "writes per-run log file");
-  assert.match(source, /mkdirSync\(job\.logDir/, "creates log directory");
+  assert.match(source, /join\(CONFIG\.logDir, "run-" \+ run \+ "\.log"\)/, "writes per-run log file");
+  assert.match(source, /mkdirSync\(logDir/, "creates log directory");
 });
 
 // Invariant: on quit, active shell loops with remaining runs MUST be handed
@@ -657,11 +657,13 @@ test("quit spawns detached scheduler for shell loops", async () => {
 test("scheduler script uses only Node builtins", async () => {
   const source = await readFile(new URL("../src/tools/loop.ts", import.meta.url), "utf8");
   assert.match(source, /scheduler\.mjs/, "generates scheduler.mjs");
-  assert.match(source, /execFileSync/, "script uses execFileSync");
-  // The script template must not import from @earendil-works
+  // The same shell worker runs with or without IPC, with no Pi dependency.
   const scriptMatch = source.match(/const script = `([\s\S]*?)`;\s*\n\s*fs\.writeFileSync/);
   assert.ok(scriptMatch, "found script template");
-  assert.doesNotMatch(scriptMatch[1], /@earendil-works/, "no pi imports in script");
+  const scriptImports = [...scriptMatch[1].matchAll(/^import .* from "([^"]+)";/gm)].map((match) => match[1]);
+  assert.ok(scriptImports.includes("node:child_process"), "executes shell commands using Node");
+  assert.match(scriptMatch[1], /execFile\(CONFIG\.shell/, "executes the configured shell");
+  assert.ok(scriptImports.every((specifier) => specifier.startsWith("node:")), "only imports Node builtins");
 });
 
 // Invariant: registry.json MUST use atomic writes (tmp + rename) to prevent

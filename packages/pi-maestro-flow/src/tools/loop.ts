@@ -1,14 +1,16 @@
 import { SchedulerCore, type SchedulerCoreOptions } from "pi-maestro-teammate/v1/scheduler";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { getShellConfig } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { sanitizeCardText, toolCallLine, toolResultCard } from "pi-cockpit/src/quiet-tools.ts";
 import type { FlowToolResult } from "./tool-result.ts";
 import { Type } from "typebox";
-import { spawn } from "node:child_process";
+import { constants as bufferConstants } from "node:buffer";
+import { spawn, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { nodeExecutable } from "./node-executable.ts";
+import { getShellConfig, prepareShellCommand, type ShellConfig } from "./shell-command.ts";
 
 const MIN_INTERVAL_MS = 1_000;
 const MAX_INTERVAL_MS = 24 * 60 * 60_000;
@@ -435,6 +437,7 @@ export function parseLoopDuration(value: string): number | undefined {
 
 export function registerLoop(pi: ExtensionAPI): void {
   const shell = getShellConfig();
+  const activeShells = new Map<string, ChildProcess>();
 
   const publishSnapshot = (jobs: LoopJobSnapshot[]): void => {
     pi.events.emit(LOOP_UPDATE_EVENT, { jobs });
@@ -484,25 +487,23 @@ export function registerLoop(pi: ExtensionAPI): void {
         );
         return { ok: true, summary: "prompt queued" };
       }
-      const result = await pi.exec(shell.shell, [...shell.args, job.task], {
-        cwd: job.cwd || process.cwd(),
-        timeout: job.timeoutMs,
-      });
-      const output = `${result.stdout || ""}${result.stderr || ""}`.trim();
-      // Write run output to log file.
-      if (job.logDir) {
-        try {
-          fs.mkdirSync(job.logDir, { recursive: true });
-          fs.writeFileSync(
-            path.join(job.logDir, `run-${job.runCount + 1}.log`),
-            `${new Date().toISOString()} exit=${result.code}\n${output}\n`,
-          );
-        } catch { /* best-effort logging */ }
+      const child = spawnDetachedScheduler(shell, job, true);
+      activeShells.set(job.id, child);
+      try {
+        return await new Promise<LoopRunResult>((resolve, reject) => {
+          child.once("message", (result) => {
+            if (result && typeof result === "object" && "ok" in result && typeof result.ok === "boolean"
+              && "summary" in result && typeof result.summary === "string") {
+              resolve({ ok: result.ok, summary: result.summary });
+            } else reject(new Error("Invalid shell loop worker result."));
+          });
+          child.once("error", reject);
+          child.once("disconnect", () => reject(new Error("Shell loop worker disconnected before reporting its result.")));
+        });
+      } finally {
+        if (activeShells.get(job.id) === child) activeShells.delete(job.id);
+        if (child.connected) child.disconnect();
       }
-      return {
-        ok: result.code === 0,
-        summary: output || `exit ${result.code}`,
-      };
     },
   });
 
@@ -510,7 +511,7 @@ export function registerLoop(pi: ExtensionAPI): void {
     name: "loop",
     label: "Loop",
     description:
-      "Create, list, or cancel session-scoped recurring tasks. Create requires kind, task, and intervalMs (milliseconds); cancel requires loopId. Prefer 300000 (5 minutes) for routine project supervision unless the user requests another cadence. A loop enqueues a prompt or runs a shell command after each fixed delay, never overlaps shell runs, and stops after maxRuns; prompt ticks do not wait for the agent turn to finish. Prompt loops are cancelled on session shutdown; shell loops with remaining runs are detached and keep running, and are reported/restored on the next session start.",
+      "Create, list, or cancel session-scoped recurring tasks. Create requires kind, task, and intervalMs (milliseconds); cancel requires loopId. Prefer 300000 (5 minutes) for routine project supervision unless the user requests another cadence. A loop enqueues a prompt or runs a shell command after each fixed delay, never overlaps shell runs, and stops after maxRuns; prompt ticks do not wait for the agent turn to finish. Prompt loops are cancelled on session shutdown; shell loops with remaining runs are detached and continue independently, and any still running are reported on startup.",
     promptSnippet: "Schedule bounded recurring prompt or shell tasks for the current session.",
     promptGuidelines: [
       "Use action=create only when the user explicitly asks for recurring or delayed work.",
@@ -756,47 +757,57 @@ export function registerLoop(pi: ExtensionAPI): void {
     );
   });
 
-  pi.on("session_shutdown", (event) => {
-    // Persist current state before teardown.
+  pi.on("session_shutdown", async (event) => {
     const jobs = scheduler.list();
-    persistLoopState(jobs);
+    const handedOff = new Set(event.reason === "quit" ? jobs.filter(
+      (j) => j.kind === "shell" && j.runCount < j.maxRuns
+        && (j.status === "scheduled" || j.status === "running"),
+    ) : []);
+    // Independent workers own these jobs even after their registry entries are removed.
+    persistLoopState(jobs.filter((job) => !handedOff.has(job)));
 
     if (event.reason === "reload") {
       scheduler.pause();
       return;
     }
-
-    // On quit, spawn detached schedulers for shell loops with remaining runs.
-    if (event.reason === "quit") {
-      const shellJobs = jobs.filter(
-        (j) => j.kind === "shell" && j.runCount < j.maxRuns
-          && (j.status === "scheduled" || j.status === "running"),
-      );
-      for (const job of shellJobs) {
-        spawnDetachedScheduler(shell, job);
-      }
-    }
-
     scheduler.shutdown();
+    if (handedOff.size === 0) return;
+
+    await Promise.all([...handedOff].map(async (job) => {
+      const active = activeShells.get(job.id);
+      if (active) {
+        // Transfer the current worker, not its stale pre-run snapshot. Flush only
+        // the IPC message; the worker retains its timeout and logs through exit.
+        await new Promise<void>((resolve, reject) => {
+          active.send("detach", (error) => error ? reject(error) : resolve());
+        });
+        if (active.connected) active.disconnect();
+      } else {
+        const child = spawnDetachedScheduler(shell, job);
+        await new Promise<void>((resolve, reject) => {
+          child.once("spawn", resolve);
+          child.once("error", reject);
+        });
+      }
+    }));
   });
 }
 
 /**
- * Generate and spawn a self-contained Node.js script that continues a shell
- * loop independently of the pi session. The script uses only Node builtins.
+ * With IPC, run one shell command on behalf of SchedulerCore. On quit the
+ * same worker can own the remaining fixed-delay ticks, without restarting it.
  */
-function spawnDetachedScheduler(
-  shell: { shell: string; args: string[] },
-  job: LoopJobSnapshot,
-): void {
+function spawnDetachedScheduler(shell: ShellConfig, job: LoopJobSnapshot, attached = false): ChildProcess {
+  const { args, envKey, fromStdin } = prepareShellCommand(shell, job.task);
   const logDir = loopLogDir(job.id);
-  fs.mkdirSync(logDir, { recursive: true });
+  fs.mkdirSync(logDir, { recursive: true, mode: 0o700 });
   const scriptPath = path.join(logDir, "scheduler.mjs");
 
   const script = `#!/usr/bin/env node
 // Auto-generated detached loop scheduler for ${job.id}
-import { execFileSync } from "node:child_process";
-import { writeFileSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { writeFileSync, readFileSync, renameSync } from "node:fs";
+import { constants as osConstants } from "node:os";
 import { join } from "node:path";
 
 const CONFIG = ${JSON.stringify({
@@ -805,9 +816,12 @@ const CONFIG = ${JSON.stringify({
     intervalMs: job.intervalMs,
     maxRuns: job.maxRuns,
     runCount: job.runCount,
+    timeoutMs: job.timeoutMs ?? DEFAULT_SHELL_TIMEOUT_MS,
     cwd: job.cwd || process.cwd(),
     shell: shell.shell,
-    shellArgs: shell.args,
+    shellArgs: args,
+    envKey,
+    fromStdin,
     logDir,
     registryPath: REGISTRY_PATH,
   }, null, 2)};
@@ -828,43 +842,77 @@ function updateRegistry(entry, remove) {
   renameSync(tmp, CONFIG.registryPath);
 }
 
-updateRegistry(registryEntry, false);
-
 let run = CONFIG.runCount;
+let running = false;
+let detached = !process.connected;
+
 function tick() {
-  if (run >= CONFIG.maxRuns) {
-    updateRegistry(registryEntry, true);
-    process.exit(0);
-  }
+  running = true;
   run++;
   registryEntry.runCount = run;
-  let output = "";
-  let code = 0;
-  try {
-    output = execFileSync(CONFIG.shell, [...CONFIG.shellArgs, CONFIG.task], {
-      cwd: CONFIG.cwd, timeout: ${DEFAULT_SHELL_TIMEOUT_MS}, encoding: "utf8", windowsHide: true,
-    });
-  } catch (e) {
-    code = e.status ?? 1;
-    output = (e.stdout || "") + (e.stderr || "");
-  }
-  writeFileSync(
-    join(CONFIG.logDir, "run-" + run + ".log"),
-    new Date().toISOString() + " exit=" + code + "\\n" + output + "\\n",
-  );
-  updateRegistry(registryEntry, run >= CONFIG.maxRuns);
-  if (run < CONFIG.maxRuns) setTimeout(tick, CONFIG.intervalMs).unref?.();
+  let drainTimer;
+  const child = execFile(CONFIG.shell, CONFIG.shellArgs, {
+    cwd: CONFIG.cwd, timeout: CONFIG.timeoutMs, killSignal: "SIGKILL", windowsHide: true,
+    maxBuffer: ${Math.min(256 * 1024 * 1024, bufferConstants.MAX_STRING_LENGTH)},
+    env: CONFIG.envKey ? { ...process.env, [CONFIG.envKey]: CONFIG.task } : undefined,
+  }, (error, stdout, stderr) => {
+    clearTimeout(drainTimer);
+    const code = !error ? 0 : typeof error.code === "number" ? error.code
+      : error.signal ? 128 + (osConstants.signals[error.signal] ?? 0) : 1;
+    const output = stdout + (stderr || (error && !error.signal && typeof error.code !== "number" ? error.message : ""));
+    writeFileSync(
+      join(CONFIG.logDir, "run-" + run + ".log"),
+      new Date().toISOString() + " exit=" + code + "\\n" + output + "\\n",
+    );
+    running = false;
+    if (detached) {
+      updateRegistry(registryEntry, run >= CONFIG.maxRuns);
+      if (run < CONFIG.maxRuns) setTimeout(tick, CONFIG.intervalMs);
+    } else if (process.connected) {
+      // A concurrent quit may close IPC just as the foreground result is ready.
+      process.send({ ok: code === 0, summary: output.trim().slice(0, ${OUTPUT_LIMIT}) || "exit " + code }, (error) => {
+        if (error && error.code !== "EPIPE" && error.code !== "ERR_IPC_CHANNEL_CLOSED") throw error;
+      });
+    }
+  });
+  // As with pi.exec, inherited output handles cannot keep a finished shell running.
+  const drainAfterExit = () => {
+    if (child.exitCode === null && child.signalCode === null) return;
+    clearTimeout(drainTimer);
+    drainTimer = setTimeout(() => {
+      child.stdout.destroy();
+      child.stderr.destroy();
+    }, 100);
+  };
+  child.once("exit", drainAfterExit);
+  child.stdout.on("data", drainAfterExit);
+  child.stderr.on("data", drainAfterExit);
+  child.stdin.on("error", () => {});
+  child.stdin.end(CONFIG.fromStdin ? CONFIG.task : undefined);
 }
 
-setTimeout(tick, CONFIG.intervalMs).unref?.();
+if (detached) {
+  updateRegistry(registryEntry, false);
+  setTimeout(tick, CONFIG.intervalMs);
+} else {
+  process.once("message", (message) => {
+    if (message !== "detach") return;
+    detached = true;
+    if (running || run < CONFIG.maxRuns) updateRegistry(registryEntry, false);
+    if (!running && run < CONFIG.maxRuns) setTimeout(tick, CONFIG.intervalMs);
+  });
+  tick();
+}
 `;
 
-  fs.writeFileSync(scriptPath, script);
+  fs.writeFileSync(scriptPath, script, { mode: 0o600 });
 
-  const child = spawn("node", [scriptPath], {
+  const child = spawn(nodeExecutable(), [scriptPath], {
     detached: process.platform !== "win32",
-    stdio: "ignore",
+    stdio: attached ? ["ignore", "ignore", "ignore", "ipc"] : "ignore",
+    serialization: "json",
     windowsHide: true,
   });
   child.unref();
+  return child;
 }

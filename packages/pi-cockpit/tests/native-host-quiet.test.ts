@@ -7,12 +7,9 @@ import { deflateSync } from "node:zlib";
 import {
 	createBashToolDefinition, createPowerShellToolDefinition, createEditToolDefinition,
 	createReadToolDefinition, createWriteToolDefinition, createGrepToolDefinition,
-	createFindToolDefinition, createLsToolDefinition, type ToolDefinition,
+	createFindToolDefinition, createLsToolDefinition, initTheme, ToolExecutionComponent, type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { visibleWidth } from "@earendil-works/pi-tui";
-// Test-only access to the installed host, not a production integration hook.
-import { ToolExecutionComponent } from "../node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/components/tool-execution.js";
-import { initTheme, setThemeInstance } from "../node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js";
+import { ProcessTerminal, TuiMainScreen, visibleWidth } from "@earendil-works/pi-tui";
 import { decorateNativeQuietTool, registerQuietTools } from "../src/quiet-tools.ts";
 import { DEFAULT_CONFIG, type CockpitConfig } from "../src/types.ts";
 
@@ -133,10 +130,15 @@ test("actual host call, partial, final, errors and expansion lifecycle stays com
 	}
 });
 
-test("native host supports live symbols, icon mode, quiet/enabled toggles and stable palette invalidation", () => {
+test("native host supports live symbols, icon mode, quiet/enabled toggles and stable palette invalidation", async () => {
+	// Test-only private setter, resolved relative to the installed public entry.
+	const { setThemeInstance } = await import(new URL(
+		"./modes/interactive/theme/theme.js",
+		import.meta.resolve("@earendil-works/pi-coding-agent"),
+	).href);
 	let current = config();
 	let palette = "31";
-	const paint: any = { fg: (_role: string, value: string) => `\x1b[${palette}m${value}\x1b[0m`, bg: (_role: string, value: string) => value, bold: (value: string) => value };
+	const paint = { fg: (_role: string, value: string) => `\x1b[${palette}m${value}\x1b[0m`, bg: (_role: string, value: string) => value, bold: (value: string) => value };
 	setThemeInstance(paint);
 	try {
 		const original = createReadToolDefinition(process.cwd());
@@ -247,8 +249,17 @@ test("registration honors image settings, current model resize limits, cwd and n
 			const r = registry({ images: { autoResize } });
 			registerQuietTools(r.pi as never, config, "0.99.0", "unused-cwd");
 			const image = await r.tools.get("read").execute("image", { path: "image.png" }, undefined, undefined, ctx);
-			assert.match(image.content[0].text, /Current model does not support images/);
+			assert.equal(image.details?.imageUnsupportedByModel, ctx.model.id);
 			assert.equal(image.content[1].type, "image");
+			const component = new ToolExecutionComponent("read", "image", { path: "image.png" }, { showImages: false },
+				r.tools.get("read"), new TuiMainScreen(new ProcessTerminal()), dir);
+			component.updateResult({ ...image, isError: false });
+			assert.match(text(component), /image · unsupported by model/);
+			const vision = await r.tools.get("read").execute("vision", { path: "image.png" }, undefined, undefined,
+				{ ...ctx, model: { ...ctx.model, input: ["text", "image"] } });
+			assert.equal(vision.details?.imageUnsupportedByModel, undefined);
+			component.updateResult({ ...vision, isError: false });
+			assert.doesNotMatch(text(component), /unsupported/);
 			if (autoResize) assert.match(image.content[0].text, /1x1/);
 			else assert.equal(image.content[1].data, png().toString("base64"));
 			const read = await r.tools.get("read").execute("read", { path: "file.txt" }, undefined, undefined, ctx);

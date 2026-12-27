@@ -1,5 +1,4 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { getShellConfig } from "@earendil-works/pi-coding-agent";
 import type { AgentToolResult } from "@earendil-works/pi-agent-core";
 import { Text } from "@earendil-works/pi-tui";
 import {
@@ -18,6 +17,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { runToolNotification } from "./tool-result.ts";
+import { endShellStdin, getShellConfig, prepareShellCommand, shellCommandEnv } from "./shell-command.ts";
 
 const MAX_TAIL_BYTES = 64 * 1024;
 const MAX_LOG_BYTES = 16 * 1024 * 1024;
@@ -571,6 +571,8 @@ export function registerBashBg(pi: ExtensionAPI, options: RegisterBashBgOptions 
       throw new Error(`Too many active background jobs (${activeJobs}/${maxActiveJobs}). Wait for or stop an existing job.`);
     }
     const id = `bg-${(++counter).toString(36)}-${Date.now().toString(36)}`;
+    const shellConfig = getShellConfig();
+    const { args, envKey, fromStdin } = prepareShellCommand(shellConfig, command);
     const outFile = path.join(baseDir, `${id}.log`);
     const logFd = fs.openSync(outFile, "wx", 0o600);
     const ws = fs.createWriteStream(outFile, { fd: logFd, autoClose: true });
@@ -583,14 +585,13 @@ export function registerBashBg(pi: ExtensionAPI, options: RegisterBashBgOptions 
       logFailed = true;
       reportLogError(error);
     });
-    const shellConfig = getShellConfig();
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn(shellConfig.shell, [...shellConfig.args, command], {
+      child = spawn(shellConfig.shell, args, {
         cwd: workdir,
         detached: process.platform !== "win32",
-        env: process.env,
-        stdio: ["ignore", "pipe", "pipe"],
+        env: shellCommandEnv(envKey, command),
+        stdio: [fromStdin ? "pipe" : "ignore", "pipe", "pipe"],
         windowsHide: true,
       });
     } catch (error) {
@@ -683,6 +684,7 @@ export function registerBashBg(pi: ExtensionAPI, options: RegisterBashBgOptions 
       child.stderr?.off("data", append);
       child.off("exit", onExit);
       child.off("close", onClose);
+      child.stdin?.destroy();
       child.stdout?.destroy();
       child.stderr?.destroy();
       ws.end();
@@ -766,6 +768,7 @@ export function registerBashBg(pi: ExtensionAPI, options: RegisterBashBgOptions 
     child.on("exit", onExit);
     child.on("close", onClose);
     child.on("error", onError);
+    if (fromStdin) endShellStdin(child.stdin, command);
     // Do not let the child keep pi's loop alive; close still fires while pi is interactive.
     child.unref();
     return job;

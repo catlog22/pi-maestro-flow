@@ -1223,7 +1223,7 @@ function renderTodoToolResult(
   });
   if (!showTerminalSummary) return card(rows.length > 0 ? [rows] : undefined);
   return {
-    render(width: number): string[] {
+    render(width: number) {
       const terminalRows = [...rows];
       if (isTodoDurationChartEnabled()) {
         terminalRows.push(...todoDurationChart(allTasks, theme, Math.max(1, width - 5)));

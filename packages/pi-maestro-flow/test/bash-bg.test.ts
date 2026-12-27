@@ -822,6 +822,10 @@ test("bash_bg bounds active processes, retained history, and private log bytes",
 			command: 'node -e "console.log(\'newest\')"',
 			timeout: 2,
 		});
+		// Inline completion is based on exit; retention is applied after the
+		// remaining output is drained. Wait for eviction rather than racing close.
+		const evictionDeadline = Date.now() + 2_000;
+		while (fs.existsSync(logPath) && Date.now() < evictionDeadline) await delay(25);
 		harness.emit(BASH_BG_QUERY_EVENT);
 		assert.deepEqual(harness.snapshots.at(-1)?.jobs.map((job) => job.id), [newest.details?.jobId]);
 		assert.equal(fs.existsSync(logPath), false, "evicting completed history reclaims its log file");
