@@ -5,7 +5,7 @@ icon: "📦"
 
 pi-maestro-flow 是 **Pi 插件**，用 `pi install` 安装（不是普通 npm 依赖）。装一个即得全部三个插件：flow、teammate、cockpit。
 
-> **[GitHub 预发布 v0.36.0-rc.1](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0-rc.1)**：仅在 GitHub 提供 4 个本地打包的 `.tgz` 附件（Flow 0.36.0-rc.1、Teammate 2.10.3-rc.1、Cockpit 0.24.6-rc.1、Settings Core 0.2.4-rc.1），未发布到 npm。GitHub 的 Latest 仍为 v0.35.1。
+> **[GitHub 正式版 v0.36.0](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0)**（Latest）：仅在 GitHub 提供 4 个本地打包的 `.tgz` 附件（Flow 0.36.0、Teammate 2.10.3、Cockpit 0.24.6、Settings Core 0.2.4），未发布到 npm。
 >
 > **npm 最新版**：Flow 0.35.1、Teammate 2.10.2、Cockpit 0.24.5、Settings Core 0.2.3。以下命令安装的是 npm 版。版本差异及验证范围见[更新日志](/guides/changelog)。
 
@@ -20,9 +20,9 @@ pi-maestro-flow 是 **Pi 插件**，用 `pi install` 安装（不是普通 npm �
 | 组件 | 版本要求 | 说明 |
 |------|---------|------|
 | Node.js | ≥ 22.19.0 | 插件运行时 |
-| [Pi Coding Agent](https://github.com/earendil-works/pi) | v0.36.0-rc.1 开发 SDK 1.12.0 | 0.99+ 使用原生能力；0.87–0.98 仅走版本门控 legacy 兼容；optional peer `*` 不变，核心包由 Pi 提供 |
+| [Pi Coding Agent](https://github.com/earendil-works/pi) | v0.36.0 开发 SDK 1.12.0（非最低要求） | 0.99+ 使用原生能力；0.87–0.98 仅走版本门控 legacy 兼容；optional peer `*` 不变，核心包由 Pi 提供 |
 
-v0.36.0-rc.1 仅在 macOS arm64 / Node 22.22.0 上做了定向验证；Windows 仅模拟，未验证全平台兼容性或线上模型。
+v0.36.0 的完整发布门禁未通过，维护者已接受剩余风险。定向验证限 macOS arm64（Pi 1.12.0、Node.js 22.22.0、本地模型）；Windows 仅模拟，未验证全平台兼容性或线上模型。
 
 > [Maestro Flow](https://github.com/catlog22/maestro-flow)（知识系统 CLI）作为依赖随插件自动安装，无需单独前置安装。
 
@@ -53,7 +53,7 @@ pi install npm:pi-maestro-flow@0.35.1   # 升级到 npm 最新版
 
 ## 原生宿主与可选组件
 
-**GitHub 预发布 v0.36.0-rc.1** 可识别新旧两代 Pi-Bolt 的版本输出。Pi-Bolt 1.7.3 内嵌 Pi 1.11.0，运行时按内嵌版本判断能力，而非按开发 SDK 1.12.0 判断。即使使用 Bun 编译的宿主，运行 `loop` 仍需可用的 Node.js。见[宿主兼容说明](/guides/architecture)。
+**GitHub 正式版 v0.36.0** 可识别新旧两代 Pi-Bolt 的版本输出。Pi-Bolt 1.7.3 内嵌 Pi 1.11.0，运行时按内嵌版本判断能力，而非按开发 SDK 1.12.0 判断。即使使用 Bun 编译的宿主，运行 `loop` 仍需可用的 Node.js。见[宿主兼容说明](/guides/architecture)。
 
 Pi 0.99+ 使用宿主原生工具发现、模型/classifier、MCP 和键盘能力；原生 API 缺失时不会启动第二套 legacy runtime。MCP 用 `/mcp` 与 `/mcp login <name>`；旧配置须先禁用 `builtin:mcp`，再运行 `/maestro-mcp-migrate` 预览并批准迁移，完成后恢复原生管理器。
 

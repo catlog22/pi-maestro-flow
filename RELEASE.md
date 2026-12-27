@@ -1,3 +1,89 @@
+# v0.36.0 — Pi 1.12, Pi-Bolt & Retry Cancellation
+
+**GitHub-only release.** Download the four `.tgz` files together. No npm
+packages were published; npm still serves Flow **0.35.1**. This release
+includes the compatibility work from `v0.36.0-rc.1` and fixes retry
+cancellation. The full release gate did not pass; see the limitations below.
+
+## Changes since v0.35.1
+
+- **Stop when the user cancels.** Pressing Esc during retry backoff no longer
+  starts a request on a fallback model. If a connection error arrives after
+  cancellation, Flow keeps the original diagnostic in `message.diagnostics`
+  and reports cancellation to Pi without triggering another retry or claiming
+  success. Ordinary network failures remain retryable. See `569c81e3`,
+  `pi-maestro-flow/src/providers/model-failover.ts` (+25/−16).
+- **Pi 1.12:** use the host's read-only render results and required overlay
+  invalidation. Keep scrollback stable while hidden rows change and replay
+  current content on full redraw. Preserve existing notice preferences and
+  flag images unsupported by the selected model. See `84e11fcc`,
+  `pi-cockpit/src/viewport-stability.ts` (+235/−119).
+- **Pi-Bolt:** use the embedded Pi version for native child tools, virtual
+  routing and RPC. Leave `/theme` and `/usage` to Bolt; the Cockpit selector
+  defaults to `/cockpit-usage` there. Use host compaction validation when the
+  private module is not shipped. See `pi-maestro-teammate/src/runs/native-child.ts`
+  (+18/−2).
+- **Shell:** `bash_bg` and `loop` support argv, environment and stdin command
+  transport. Running shell loops retain ownership through shutdown without
+  replaying an in-flight command. Standalone Bolt needs `node` on `PATH` for
+  shell loops. See `pi-maestro-flow/src/tools/loop.ts` (+120/−72).
+- **OpenCodeReview:** respect the reserved User-Agent header and the original
+  commit or range when resuming a review (#48, `pi-maestro-flow/src/tools/ocr-review.ts`, +4/−3).
+
+Before final release metadata, `v0.35.1..569c81e3` contains six commits across
+62 files (+2,891/−9,019 including the lockfile). The nine other workspaces are
+unchanged. Node.js **22.19.0+** is required. `maestro-flow >=0.5.91` includes
+0.5.93. The SDK remains host-provided.
+
+## GitHub assets and installation
+
+| Package | Version | Files | Packed / unpacked bytes | Tarball SHA-1 |
+|---|---|---:|---:|---|
+| pi-maestro-settings-core | 0.2.4 | 20 | 24099 / 76152 | `82ac78fb851ebd6e4eeadd442241fb6013f48937` |
+| pi-maestro-teammate | 2.10.3 | 492 | 1243849 / 5556486 | `34d26fa2b7b510c84681fb5957122aef53298383` |
+| pi-cockpit | 0.24.6 | 115 | 333199 / 1228378 | `9ac5bef87ba6b25a5c9b55b34b0c69571ab77b52` |
+| pi-maestro-flow | 0.36.0 | 952 | 3356081 / 13011289 | `5550a9614382c90c5fb8f78e20751e7cefef7851` |
+
+With Pi 1.12 installed, download all four assets to a new directory, then run:
+
+```bash
+npm install --ignore-scripts --legacy-peer-deps --omit=optional --no-save ./pi-maestro-settings-core-0.2.4.tgz ./pi-maestro-teammate-2.10.3.tgz ./pi-cockpit-0.24.6.tgz ./pi-maestro-flow-0.36.0.tgz
+pi --no-extensions -e ./node_modules/pi-maestro-teammate -e ./node_modules/pi-maestro-flow -e ./node_modules/pi-cockpit
+```
+
+This loads the suite for one invocation without running setup scripts or
+installing optional native components. Use an isolated `PI_CODING_AGENT_DIR`
+if you already have Maestro installed. Do not mix RC or older companion files
+with this release.
+
+## Verification and known limitations
+
+- **The full release gate is not green.** It stopped in Teammate before RC1
+  (2,697 passed, 15 failed, 2 cancelled, 4 skipped). The release owner explicitly
+  accepted the remaining risk for this GitHub release. Later stages were not
+  completed as part of that run; no full-suite pass is claimed.
+- **Baseline comparison:** after deduplicating one imported test, 16 affected
+  cases ran on both tags. Eight failed identically, seven passed on both, and
+  one Pi 1.12 retry-classification difference was fixed after RC1. The v0.35.1
+  lock needed a temporary Cockpit dependency repair for this comparison. Shared
+  failures include Windows path handling on macOS, diagnostic/replay and
+  fallback expectations, API/schema contracts and inbox state. Temporary-path
+  aliases and long Unix socket paths reproduced additional failures; one
+  broker timing failure did not reproduce.
+- **Final assets:** all four tarballs passed local dry-runs and installed in
+  an empty directory. Pi 1.12.0 discovered all three plugins, returned 101 RPC
+  commands with no extension errors and exited normally after stdin EOF.
+  The installed suite also passed the three terminal scenarios below.
+- **Targeted validation:** macOS arm64, Node 22.22.0, Pi 1.12.0, local test
+  provider. With fallback configured, Esc during backoff stopped at one request;
+  Esc during the second request stopped at two and preserved the diagnostic;
+  the no-cancel control succeeded on request three. Flow and Teammate typechecks
+  and declaration checks passed. Earlier compatibility checks included Pi-Bolt
+  1.7.3 (Pi 1.11.0); the final cancellation change was tested on Pi 1.12.0.
+  No live provider or native Windows verification is claimed.
+
+---
+
 # v0.36.0-rc.1 — Pi 1.12 & Pi-Bolt Compatibility
 
 **GitHub pre-release only.** The full release test gate did not pass. This

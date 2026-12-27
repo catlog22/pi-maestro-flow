@@ -22,9 +22,9 @@ pi-cockpit 提供编辑器上方实时状态堆栈 + Starship 风格 Footer，�
 - **跨会话监督**：Window Bar 中按 `Alt+W` 切换目标窗口的 Monitor 绑定
 - **CLI agent 徽章**：外部 CLI 后端（`cli/*` 模型）的 agent 行渲染专用 `⌘ cli` 徽章
 
-## GitHub 预发布 v0.36.0-rc.1：Pi 与 Pi-Bolt
+## GitHub 正式版 v0.36.0：Pi 与 Pi-Bolt
 
-Cockpit 0.24.6-rc.1 适配 Pi SDK 1.12.0 和 Pi-Bolt 1.7.3（内嵌 Pi 1.11.0）。渲染时不修改宿主提供的只读帧，主屏滚动由宿主管理；提示使用宿主原生通知。旧版门控仍保留，详见[宿主兼容说明](/guides/architecture)。
+Cockpit 0.24.6 适配 Pi SDK 1.12.0 和 Pi-Bolt 1.7.3（内嵌 Pi 1.11.0）。渲染时不修改宿主提供的只读帧，主屏滚动由宿主管理；提示使用宿主原生通知。旧版门控仍保留，详见[宿主兼容说明](/guides/architecture)。
 
 ## Native Quiet 与工具生命周期（v0.31.3）
 
@@ -149,7 +149,7 @@ Footer 不再显示重复的 bash_bg 状态行；背景任务仍用 `Alt+J` 覆�
 | `/cockpit sidebar resize` / `Ctrl+Shift+R` | 临时 Resize 模式（方向键调整，Enter 接受，Esc 回滚） |
 | `/cockpit sidebar` | 报告当前侧栏模式/宽度/密度 |
 | `/theme <name>` | 优先使用宿主原生 `/theme`，Cockpit 不覆盖；`cockpit-zen` 是 Zen 栈配套的可选暖金主题，不会自动修改 `stackStyle` |
-| `/usage` / `/cockpit-usage` | GitHub 预发布 v0.36.0-rc.1 在 Pi-Bolt 上保留原生 `/usage`，查看 Cockpit 用量请用 `/cockpit-usage` |
+| `/usage` / `/cockpit-usage` | GitHub 正式版 v0.36.0 在 Pi-Bolt 上保留原生 `/usage`，查看 Cockpit 用量请用 `/cockpit-usage` |
 | `Alt+J` | 打开后台 Bash 任务覆盖层 |
 | `Alt+Shift+T` | 打开 Todo 任务覆盖层（legacy 终端兼容） |
 | `Alt+L` | 浏览当前 Cockpit 表面；Zen 模式下首次 Enter 展开行内详情，第二次 Enter 打开实体详情，Esc 逐级返回；Agent 详情中 `m` 设置输入目标 |

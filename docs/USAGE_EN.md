@@ -53,19 +53,19 @@
 | Component | Version |
 |-----------|---------|
 | Node.js | ≥ 22.19.0 |
-| [Pi Coding Agent](https://github.com/earendil-works/pi) | v0.36.0-rc.1 development SDK 1.12.0; Pi-Bolt 1.7.3 embeds Pi 1.11.0; Pi 0.87–0.98 retains version-gated legacy compatibility |
+| [Pi Coding Agent](https://github.com/earendil-works/pi) | v0.36.0 development SDK 1.12.0; Pi-Bolt 1.7.3 embeds Pi 1.11.0; Pi 0.87–0.98 retains version-gated legacy compatibility |
 
 > [Maestro Flow](https://github.com/catlog22/maestro-flow) (knowledge system) is auto-installed as a dependency — no separate prerequisite install needed.
 
 ### Install
 
-> **[GitHub Pre-release v0.36.0-rc.1](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0-rc.1)** ships only on GitHub as four locally packed `.tgz` assets: Flow 0.36.0-rc.1, Teammate 2.10.3-rc.1, Cockpit 0.24.6-rc.1, and Settings Core 0.2.4-rc.1. These versions are not on npm. GitHub Latest remains v0.35.1.
+> **[GitHub Release v0.36.0](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0)** (Latest) is available only on GitHub as four locally packed `.tgz` assets: Flow 0.36.0, Teammate 2.10.3, Cockpit 0.24.6, and Settings Core 0.2.4. These versions are not on npm.
 >
 > **Latest on npm:** Flow 0.35.1, Teammate 2.10.2, Cockpit 0.24.5, and Settings Core 0.2.3. The commands below install the npm release. See the [changelog](../docs-site/src/content/docs/guides/changelog.en.md).
 
 > **Historical baseline (v0.34.0 only):** Flow 0.34.0, Backends 0.1.7, Teammate 2.10.0, Cockpit 0.24.4; other packages unchanged. The engine remains `maestro-flow >=0.5.91` (latest upstream/local 0.5.92, not an exact pin). Fork provenance and verification scope are in [RELEASE.md](../RELEASE.md). Native checks cover Windows x64 / Node 22.22; minimum Node and macOS/Linux remain unverified.
 
-Targeted v0.36.0-rc.1 checks ran on macOS arm64 / Node 22.22.0. Windows was simulated only; these checks do not establish cross-platform compatibility or live-model behavior.
+The full v0.36.0 release gate did not pass; the maintainer accepted the remaining risk. Targeted checks were limited to macOS arm64 (Pi 1.12.0, Node.js 22.22.0, and a local model). Windows was simulated only; live providers and cross-platform compatibility were not verified.
 
 ```bash
 # Install or upgrade (pi-maestro-teammate is installed as a dependency)

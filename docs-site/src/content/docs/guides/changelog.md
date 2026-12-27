@@ -5,11 +5,19 @@ icon: "🔄"
 
 这里记录 pi maestro flow 套件从上一稳定版本到当前版本的用户可见变化、行为调整、问题修复和升级要求。
 
-> **[GitHub 预发布 v0.36.0-rc.1](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0-rc.1)** 仅提供 4 个本地打包的 `.tgz` 附件，未发布到 npm。**GitHub Latest 与 npm 最新版仍为 v0.35.1**。Node.js ≥ 22.19.0，`maestro-flow >=0.5.91`；历史版本及安装命令保留原值。
+> **[GitHub 正式版 v0.36.0](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0)**（Latest）仅在 GitHub 提供 4 个本地打包的 `.tgz` 附件，未发布到 npm。**npm 最新版仍为 v0.35.1。** Node.js ≥ 22.19.0，`maestro-flow >=0.5.91`；历史版本及安装命令保留原值。
+
+## v0.36.0 — Pi 与 Pi-Bolt 兼容及取消修复
+
+- **附件**：Flow **0.36.0**、Teammate **2.10.3**、Cockpit **0.24.6**、Settings Core **0.2.4**。
+- **宿主**：延续 RC 的 Pi SDK **1.12.0** 与 Pi-Bolt 兼容：识别新旧两代 Bolt 版本输出，按内嵌 Pi 版本判断能力（Bolt **1.7.3** 内嵌 Pi **1.11.0**），保留旧版门控。
+- **Esc 取消（`569c81e3`）**：修复退避期间按 Esc 后误切备用模型的问题。将连接错误留在 `diagnostics` 而非取消消息中，避免 Pi 1.12 将取消误判为可重试的连接错误。
+- **发布门禁**：完整的 `test:release` 未通过；维护者已接受剩余失败风险，仅在 GitHub 发布。
+- **验证范围**：仅在 macOS arm64（Pi 1.12.0、Node.js 22.22.0、本地模型）做定向验证；Windows 仅模拟，未验证最低 Node、全平台兼容性或线上模型。
 
 ## v0.36.0-rc.1 — Pi 与 Pi-Bolt 兼容（GitHub 预发布）
 
-- **附件**：Flow **0.36.0-rc.1**、Teammate **2.10.3-rc.1**、Cockpit **0.24.6-rc.1**、Settings Core **0.2.4-rc.1**。请从上方 GitHub 预发布下载，以下 npm 命令不安装此预发布版本。
+- **附件**：Flow **0.36.0-rc.1**、Teammate **2.10.3-rc.1**、Cockpit **0.24.6-rc.1**、Settings Core **0.2.4-rc.1**。请从 [GitHub 预发布](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0-rc.1)下载，以下 npm 命令不安装此预发布版本。
 - **宿主**：开发 SDK 为 Pi **1.12.0**。兼容新旧两代 Pi-Bolt 的版本输出，按内嵌 Pi 版本判断能力（Pi-Bolt **1.7.3** 内嵌 Pi **1.11.0**）；Pi 0.87–0.98 仍受旧版门控。渲染时不修改只读帧，主屏滚动和原生通知由宿主管理。保留原生 `/theme` 和 `/usage`，Bolt 上用 `/cockpit-usage` 查看 Cockpit 用量。
 - **运行时**：遵循宿主的上下文压缩校验和 Shell `argv` / `env` / `stdin` 传输约定。`loop` 需要可用的 Node.js；父进程退出时保留进行中任务的归属。合入 #48：OpenCodeReview（OCR）不再覆盖保留的请求头，并限制恢复范围。
 - **发布门禁**：`test:release` 未通过（Teammate 阶段有失败），完整发布验证未完成。维护者选择仅提供 GitHub 预发布。

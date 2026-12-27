@@ -21,7 +21,7 @@
     "logo_alt": "Maestro Flow Logo"
   },
   "announcement": {
-    "title": "GitHub Pre-release v0.36.0-rc.1 (4 .tgz assets). Install v0.35.1 from npm:",
+    "title": "GitHub Release v0.36.0 (4 .tgz assets). Install v0.35.1 from npm:",
     "install": "pi install npm:pi-maestro-flow@0.35.1",
     "close": "Dismiss"
   },

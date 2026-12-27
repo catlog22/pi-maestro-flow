@@ -5,11 +5,11 @@ icon: "🚀"
 
 10 分钟了解 Maestro Flow 的核心功能和使用方法。完整安装步骤见[安装与初始化](/guides/install)。
 
-> **[GitHub 预发布 v0.36.0-rc.1](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0-rc.1)**：仅在 GitHub 提供 4 个本地打包的 `.tgz` 附件（Flow 0.36.0-rc.1、Teammate 2.10.3-rc.1、Cockpit 0.24.6-rc.1、Settings Core 0.2.4-rc.1），未发布到 npm。GitHub 的 Latest 仍为 v0.35.1。
+> **[GitHub 正式版 v0.36.0](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0)**（Latest）：仅在 GitHub 提供 4 个本地打包的 `.tgz` 附件（Flow 0.36.0、Teammate 2.10.3、Cockpit 0.24.6、Settings Core 0.2.4），未发布到 npm。
 >
 > **npm 最新版**：Flow 0.35.1、Teammate 2.10.2、Cockpit 0.24.5、Settings Core 0.2.3。以下命令安装的是 npm 版。兼容性与验证范围见[更新日志](/guides/changelog)。
 
-GitHub 预发布版的开发 SDK 为 Pi 1.12.0；Pi-Bolt 1.7.3 内嵌的是 Pi 1.11.0。
+GitHub 正式版 v0.36.0 的开发 SDK 为 Pi 1.12.0；Pi-Bolt 1.7.3 内嵌的是 Pi 1.11.0。
 
 ---
 
