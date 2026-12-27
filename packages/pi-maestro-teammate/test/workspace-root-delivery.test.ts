@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { afterEach } from "node:test";
-import { Agent } from "@earendil-works/pi-agent-core";
+import { Agent, type AgentMessage } from "@earendil-works/pi-agent-core";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import { AgentSession } from "@earendil-works/pi-coding-agent";
 import { WindowThreadStore, type WindowThreadEntry, type WindowThreadEntryInput } from "../src/sessions/session-core.ts";
@@ -322,7 +322,14 @@ test("installed SDK custom followUp/steer queue and idle custom prompt drive act
     } });
     // Execute the installed SDK's actual ingestion method with a narrow host
     // fixture; Agent itself performs queue draining and emits real message_end.
-    const host: any = { agent, isStreaming: true, _runAgentPrompt: (messages: any) => agent.prompt(messages) };
+    const host = {
+      agent,
+      isStreaming: true,
+      _startRun: ({ messageType, message }: { messageType: string; message: AgentMessage }) => {
+        assert.equal(messageType, "custom");
+        return agent.prompt(message);
+      },
+    };
     const turn = agent.prompt("busy target");
     while (first) await new Promise((done) => setImmediate(done));
     f.targetDelivery.enqueue(entry, (token) => {
