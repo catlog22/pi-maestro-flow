@@ -383,8 +383,8 @@ export function normalizePiRetryErrorMessage(message: string | undefined): strin
 
 const USER_ABORT_RETRY_MARKER = "The user aborted a request";
 
-/** Preserve the provider diagnostic while making a raced user cancellation non-retryable to Pi core. */
-export function markPiRetryErrorCancelled(message: string | undefined): string {
+/** 不传诊断时返回纯取消标记，避免 Pi 从原始错误文本中再次匹配到可重试的网络错误。 */
+export function markPiRetryErrorCancelled(message?: string): string {
   if (!message) return USER_ABORT_RETRY_MARKER;
   if (ABORT_ERROR.test(unwrapRuntimeDiagnostic(message))) return message;
   return `${message} (${USER_ABORT_RETRY_MARKER})`;

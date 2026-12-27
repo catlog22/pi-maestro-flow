@@ -196,25 +196,10 @@ test("a raced connect error can be marked as user-cancelled without losing its d
   assert.equal(classifyRetryError(cancelled), "non-retryable");
   assert.equal(isRetryableProviderError(cancelled), false);
   assert.equal(markPiRetryErrorCancelled(cancelled), cancelled);
-  assert.equal(markPiRetryErrorCancelled(undefined), "The user aborted a request");
-  assert.equal(isRetryableAssistantError({
-    role: "assistant",
-    content: [],
-    api: "openai-responses",
-    provider: "openai",
-    model: "test-model",
-    usage: {
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 0,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    },
-    stopReason: "error",
-    errorMessage: cancelled,
-    timestamp: 0,
-  }), false);
+  assert.equal(markPiRetryErrorCancelled(), "The user aborted a request");
+  assert.equal(isFallbackProviderError(cancelled), false);
+  assert.equal(normalizePiRetryErrorMessage(cancelled), cancelled);
+  assert.equal(isRetryableProviderError(raw), true);
 });
 
 test("HTTP status short-circuits message text (authoritative)", () => {

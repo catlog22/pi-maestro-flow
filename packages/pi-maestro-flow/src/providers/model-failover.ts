@@ -902,25 +902,32 @@ export function registerModelFailover(pi: ExtensionAPI, options: ModelFailoverOp
     active.lastError = message.stopReason === "error" ? message.errorMessage : undefined;
   });
 
-  // A retry request can lose the abort race and still finish with its original
-  // connection error. Remember Esc only after a retryable provider failure and
-  // annotate that raced error as user cancellation, so Pi core cannot schedule
-  // the same retry chain again from the beginning.
-  pi.on("message_end", (event) => {
-    if (event.message.role !== "assistant") return;
-    if (event.message.stopReason !== "error") {
+  pi.on("message_end", (event, ctx) => {
+    const message = event.message;
+    if (message.role !== "assistant") return;
+    if (message.stopReason !== "error") {
       resetNativeRetryCancellation();
       return;
     }
-    const message = event.message as unknown as { errorMessage?: string };
-    const cancelled = nativeRetryCancellationRequested;
-    const errorMessage = cancelled
-      ? markPiRetryErrorCancelled(message.errorMessage)
-      : normalizePiRetryErrorMessage(message.errorMessage);
-    nativeRetryErrorPending = !cancelled && isRetryableProviderError(errorMessage);
+    // Pi 将重试中的非 error 结果记作成功，又会重试含 ECONNREFUSED 的错误文本。
+    // 让取消原因留在 errorMessage，原始错误单独保存在宿主的诊断中。
+    if (nativeRetryCancellationRequested && ctx.signal?.aborted !== false) {
+      resetNativeRetryCancellation();
+      const cancelled = { ...message, errorMessage: markPiRetryErrorCancelled() };
+      if (message.errorMessage && message.errorMessage !== cancelled.errorMessage) {
+        cancelled.diagnostics = [...(message.diagnostics ?? []), {
+          type: "maestro.cancelled-retry",
+          timestamp: message.timestamp,
+          error: { message: message.errorMessage },
+        }];
+      }
+      return { message: cancelled };
+    }
     nativeRetryCancellationRequested = false;
+    const errorMessage = normalizePiRetryErrorMessage(message.errorMessage);
+    nativeRetryErrorPending = isRetryableProviderError(errorMessage);
     if (!errorMessage || errorMessage === message.errorMessage) return;
-    return { message: { ...event.message, errorMessage } };
+    return { message: { ...message, errorMessage } };
   });
 
   pi.on("agent_end", (event) => {
@@ -939,7 +946,9 @@ export function registerModelFailover(pi: ExtensionAPI, options: ModelFailoverOp
     );
   });
 
-  pi.on("agent_settled", async (_event, ctx) => {
+  pi.on("agent_settled", async (event, ctx) => {
+    // 退避期间 Esc 只结束等待，不产生下一条 message_end，Pi 仍可能报告 aborted: false。
+    const cancelled = nativeRetryCancellationRequested || event.aborted || ctx.signal?.aborted;
     resetNativeRetryCancellation();
     // A fallback selected by this same handler belongs to the next logical run;
     // duplicate settlement delivery for the old run must not settle it early.
@@ -949,7 +958,7 @@ export function registerModelFailover(pi: ExtensionAPI, options: ModelFailoverOp
     active = undefined;
 
     const recoveryId = randomUUID();
-    const observation: AgentEndObservation = ctx.signal?.aborted
+    const observation: AgentEndObservation = cancelled
       ? {
           outcome: "cancelled",
           completedTools: [...(finalObservation?.completedTools ?? completedTools)],

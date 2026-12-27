@@ -117,8 +117,8 @@ export declare class ModelHealthAttemptState {
  * classifier does not recognize, without replacing the original diagnostic.
  */
 export declare function normalizePiRetryErrorMessage(message: string | undefined): string | undefined;
-/** Preserve the provider diagnostic while making a raced user cancellation non-retryable to Pi core. */
-export declare function markPiRetryErrorCancelled(message: string | undefined): string;
+/** 不传诊断时返回纯取消标记，避免 Pi 从原始错误文本中再次匹配到可重试的网络错误。 */
+export declare function markPiRetryErrorCancelled(message?: string): string;
 /** True when the failure is an authentication/permission problem. */
 export declare function isAuthError(message: string | undefined, status?: number): boolean;
 /** Whether the same model/credential is worth retrying (transient transport or provider overload). */

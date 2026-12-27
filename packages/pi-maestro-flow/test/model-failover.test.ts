@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import test from "node:test";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { isRetryableAssistantError } from "@earendil-works/pi-ai/compat";
 import { classifyRetryError, ModelCircuitBreaker } from "pi-maestro-teammate/v1/retry";
 import {
@@ -704,45 +705,70 @@ test("message_end rewrites stream_read_error so native same-model retries run be
   }
 });
 
-test("Esc during an in-flight native retry makes a raced connection error terminal", async () => {
+test("Esc during an in-flight native retry makes a raced connection error terminal", async (t) => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "pi-model-failover-"));
-  try {
-    const runtime = harness(cwd);
-    await runtime.emit("session_start");
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  writeProjectConfig(cwd, { enabled: true, fallbackModels: { "provider/primary": ["provider/backup"] } });
+  const controller = new AbortController();
+  const runtime = harness(cwd, undefined, { signal: controller.signal });
+  await runtime.emit("session_start");
+  await runtime.emit("before_agent_start", { prompt: "work" });
+  await runtime.emit("turn_start", { turnIndex: 0 });
+  const failure: AssistantMessage = {
+    role: "assistant",
+    content: [],
+    api: "openai-responses",
+    provider: "provider",
+    model: "primary",
+    usage: {
+      input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+    },
+    stopReason: "error",
+    errorMessage: "connect ECONNREFUSED 127.0.0.1:401",
+    diagnostics: [{ type: "existing", timestamp: 1 }],
+    timestamp: 2,
+  };
+  assert.equal(isRetryableAssistantError(failure), true);
+  assert.equal(await runtime.emit("message_end", { message: failure }), undefined);
 
-    const failure = "connect ECONNREFUSED 127.0.0.1:401";
-    assert.equal(await runtime.emit("message_end", {
-      message: { role: "assistant", stopReason: "error", errorMessage: failure, content: [] },
-    }), undefined);
+  // 浮层也能消费 Esc，宿主未中止时仍应保留普通连接错误。
+  runtime.terminalInput("\x1b");
+  assert.equal(await runtime.emit("message_end", { message: failure }), undefined);
+  runtime.terminalInput("\x1b");
+  controller.abort();
+  const result = await runtime.emit("message_end", { message: failure });
+  const cancelled: AssistantMessage = {
+    ...failure,
+    errorMessage: "The user aborted a request",
+    diagnostics: [
+      { type: "existing", timestamp: 1 },
+      { type: "maestro.cancelled-retry", timestamp: 2, error: { message: "connect ECONNREFUSED 127.0.0.1:401" } },
+    ],
+  };
+  assert.deepEqual(result, { message: cancelled });
+  assert.equal(failure.diagnostics?.length, 1);
+  assert.equal(result.message.stopReason, "error", "Pi counts non-error retry results as successful");
+  assert.equal(isRetryableAssistantError(result.message), false);
+  assert.equal(classifyRetryError(result.message.errorMessage), "non-retryable");
+  await runtime.emit("agent_end", { messages: [result.message] });
+  await runtime.emit("agent_settled");
+  assert.equal(snapshotModelFailoverSettlement()?.outcome, "cancelled");
+  assert.deepEqual(runtime.selected, []);
+  assert.equal(runtime.handoffs.length, 0);
+});
 
-    runtime.terminalInput("\x1b");
-    const cancelled = await runtime.emit("message_end", {
-      message: { role: "assistant", stopReason: "error", errorMessage: failure, content: [] },
-    }) as { message?: { errorMessage?: string } } | undefined;
-
-    assert.equal(cancelled?.message?.errorMessage, `${failure} (The user aborted a request)`);
-    assert.equal(classifyRetryError(cancelled?.message?.errorMessage), "non-retryable");
-    assert.equal(isRetryableAssistantError({
-      role: "assistant",
-      content: [],
-      api: "openai-responses",
-      provider: "provider",
-      model: "primary",
-      usage: {
-        input: 0,
-        output: 0,
-        cacheRead: 0,
-        cacheWrite: 0,
-        totalTokens: 0,
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-      },
-      stopReason: "error",
-      errorMessage: cancelled?.message?.errorMessage,
-      timestamp: 0,
-    }), false);
-  } finally {
-    fs.rmSync(cwd, { recursive: true, force: true });
-  }
+test("legacy Esc cancellation preserves an existing abort marker and clears the retry flag", async (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "pi-model-failover-"));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const runtime = harness(cwd);
+  await runtime.emit("session_start");
+  const failure = { role: "assistant", stopReason: "error", content: [], errorMessage: "fetch failed" };
+  await runtime.emit("message_end", { message: failure });
+  runtime.terminalInput("\x1b");
+  const marked = { ...failure, errorMessage: "The user aborted a request" };
+  assert.deepEqual(await runtime.emit("message_end", { message: marked }), { message: marked });
+  assert.equal(await runtime.emit("message_end", { message: failure }), undefined);
 });
 
 test("fallback-only quota exhaustion advances the chain at settlement", async () => {
@@ -1110,6 +1136,27 @@ test("unknown tool effects still allow a fresh fallback replay", async () => {
     fs.rmSync(cwd, { recursive: true, force: true });
   }
 });
+
+for (const stage of ["native backoff", "aborted run"] as const) {
+  test(`cancellation during ${stage} prevents fallback after Pi clears the run signal`, async (t) => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "pi-model-failover-"));
+    t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+    writeProjectConfig(cwd, { enabled: true, fallbackModels: { "provider/primary": ["provider/backup"] } });
+    const runtime = harness(cwd);
+    await runtime.emit("session_start");
+    await runtime.emit("before_agent_start", { prompt: "work" });
+    await runtime.emit("turn_start", { turnIndex: 0 });
+    const message = { role: "assistant", stopReason: "error", errorMessage: "fetch failed" };
+    await runtime.emit("message_end", { message });
+    await runtime.emit("agent_end", { messages: [message] });
+    if (stage === "native backoff") runtime.terminalInput("\x1b");
+    await runtime.emit("agent_settled", { aborted: stage === "aborted run" });
+    assert.equal(snapshotModelFailoverSettlement()?.outcome, "cancelled");
+    assert.deepEqual(runtime.selected, []);
+    assert.equal(runtime.handoffs.length, 0);
+    assert.equal(runtime.breaker.snapshot().find((entry) => entry.model === "provider/primary")?.state, "CLOSED");
+  });
+}
 
 test("cancellation wins settlement arbitration without charging or falling back", async () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "pi-model-failover-"));
