@@ -31,7 +31,7 @@
 # 1. Node.js ≥ 22.19.0
 node --version
 
-# 2. Pi Coding Agent globally (0.99.0 validation baseline; legacy 0.87–0.98 is version-gated)
+# 2. Pi Coding Agent globally (legacy Pi 0.87–0.98 is version-gated)
 npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 
 # 3. Maestro CLI globally (for knowledge features)
@@ -44,22 +44,21 @@ export ANTHROPIC_API_KEY=sk-ant-...
 
 ### Install pi-maestro-flow
 
-> **v0.35.0 — Remote Refine Mirror & Runtime Fixes:** Flow 0.35.0,
-> Teammate 2.10.1, Cockpit 0.24.5; other packages unchanged. Optional Refine
-> mirroring retains local TUI authority; Plan draft commit controls the applied
-> terminal. Tool-schema compatibility, native Bun host IPC, ChatGPT/Codex quota
-> separation and Flow Git polling are also fixed. See the
-> [changelog](docs-site/src/content/docs/guides/changelog.en.md).
+> **[GitHub Pre-release v0.36.0-rc.1](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0-rc.1)** ships only on GitHub as four locally packed `.tgz` assets: Flow 0.36.0-rc.1, Teammate 2.10.3-rc.1, Cockpit 0.24.6-rc.1, and Settings Core 0.2.4-rc.1. These versions are not on npm. GitHub Latest remains v0.35.1.
+>
+> **Latest on npm:** Flow 0.35.1, Teammate 2.10.2, Cockpit 0.24.5, and Settings Core 0.2.3. The commands below install the npm release. See the [changelog](docs-site/src/content/docs/guides/changelog.en.md).
 
-> **v0.34.0 baseline:** Flow 0.34.0, Backends 0.1.7, Teammate 2.10.0,
+> **Historical baseline (v0.34.0 only):** Flow 0.34.0, Backends 0.1.7, Teammate 2.10.0,
 > Cockpit 0.24.4; other packages unchanged. The engine remains `maestro-flow >=0.5.91`
 > (latest upstream/local 0.5.92, not an exact pin). Fork provenance and
 > verification limits are in [RELEASE.md](RELEASE.md). Native acceptance
 > covers Windows x64 / Node 22.22; minimum Node and macOS/Linux are unverified.
 
+**Host compatibility:** v0.36.0-rc.1 development SDK 1.12.0; Pi-Bolt 1.7.3 embeds Pi 1.11.0; Pi 0.87–0.98 retains version-gated legacy compatibility. Targeted v0.36.0-rc.1 checks ran on macOS arm64 / Node 22.22.0. Windows was simulated only; these checks do not establish cross-platform compatibility or live-model behavior.
+
 ```bash
 # Install or upgrade the suite (teammate auto-installs as a dependency)
-pi install npm:pi-maestro-flow@0.35.0
+pi install npm:pi-maestro-flow@0.35.1
 
 # Verify that the suite components are listed, then restart Pi or reload extensions.
 pi list
@@ -889,7 +888,7 @@ teammate({ agent: "delegate", context: "fresh", task: "PURPOSE: Read state and c
 
 ```bash
 # ─── Installation ───
-pi install npm:pi-maestro-flow@0.35.0
+pi install npm:pi-maestro-flow@0.35.1
 pi list
 
 # ─── Knowledge ───

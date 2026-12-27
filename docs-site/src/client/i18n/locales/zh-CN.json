@@ -21,8 +21,8 @@
     "logo_alt": "Maestro Flow 标志"
   },
   "announcement": {
-    "title": "v0.35.0 — Refine 远程镜像与运行时修复。升级：",
-    "install": "pi install npm:pi-maestro-flow@0.35.0",
+    "title": "GitHub 预发布 v0.36.0-rc.1（4 个 .tgz 附件）。npm 最新版 v0.35.1：",
+    "install": "pi install npm:pi-maestro-flow@0.35.1",
     "close": "关闭提示"
   },
   "accessibility": {

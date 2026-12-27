@@ -5,9 +5,13 @@ icon: "📦"
 
 pi-maestro-flow 是 **Pi 插件**，用 `pi install` 安装（不是普通 npm 依赖）。装一个即得全部三个插件：flow、teammate、cockpit。
 
-> **当前版本 v0.35.0 — Refine 远程镜像与运行时修复：** Flow 0.35.0、Teammate 2.10.1、Cockpit 0.24.5，其他包不变。可选镜像保留本地 TUI 权威；工具 schema、原生 Bun 宿主 IPC、配额隔离与 Git 轮询修复见[更新日志](/guides/changelog)。
+> **[GitHub 预发布 v0.36.0-rc.1](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0-rc.1)**：仅在 GitHub 提供 4 个本地打包的 `.tgz` 附件（Flow 0.36.0-rc.1、Teammate 2.10.3-rc.1、Cockpit 0.24.6-rc.1、Settings Core 0.2.4-rc.1），未发布到 npm。GitHub 的 Latest 仍为 v0.35.1。
+>
+> **npm 最新版**：Flow 0.35.1、Teammate 2.10.2、Cockpit 0.24.5、Settings Core 0.2.3。以下命令安装的是 npm 版。版本差异及验证范围见[更新日志](/guides/changelog)。
 
-> **v0.34.0 基线：** Flow 0.34.0、Backends 0.1.7、Teammate 2.10.0、Cockpit 0.24.4，其余包不变；引擎要求仍为 `maestro-flow >=0.5.91`（范围而非精确 pin；上游最新/本地版本为 0.5.92）。四个 `@dyw1234` fork 的来源与验证范围见[更新日志](/guides/changelog)。原生验证限 Windows x64 / Node 22.22，最低 Node 与 macOS/Linux 未验证。已安装旧版的用户直接覆盖安装，不要先运行 `pi remove`。
+> **历史基线（仅 v0.34.0）：** Flow 0.34.0、Backends 0.1.7、Teammate 2.10.0、Cockpit 0.24.4，其余包不变；引擎要求仍为 `maestro-flow >=0.5.91`（范围而非精确 pin；上游最新/本地版本为 0.5.92）。四个 `@dyw1234` fork 的来源与验证范围见[更新日志](/guides/changelog)。原生验证限 Windows x64 / Node 22.22，最低 Node 与 macOS/Linux 未验证。
+
+升级 npm 版时直接覆盖安装，不要先运行 `pi remove`。
 
 ---
 
@@ -16,7 +20,9 @@ pi-maestro-flow 是 **Pi 插件**，用 `pi install` 安装（不是普通 npm �
 | 组件 | 版本要求 | 说明 |
 |------|---------|------|
 | Node.js | ≥ 22.19.0 | 插件运行时 |
-| [Pi Coding Agent](https://github.com/earendil-works/pi) | 0.99.0 验证基线 | 0.99+ 使用原生能力；0.87–0.98 仅走版本门控 legacy 兼容；optional peer `*` 不变，核心包由 Pi 提供 |
+| [Pi Coding Agent](https://github.com/earendil-works/pi) | v0.36.0-rc.1 开发 SDK 1.12.0 | 0.99+ 使用原生能力；0.87–0.98 仅走版本门控 legacy 兼容；optional peer `*` 不变，核心包由 Pi 提供 |
+
+v0.36.0-rc.1 仅在 macOS arm64 / Node 22.22.0 上做了定向验证；Windows 仅模拟，未验证全平台兼容性或线上模型。
 
 > [Maestro Flow](https://github.com/catlog22/maestro-flow)（知识系统 CLI）作为依赖随插件自动安装，无需单独前置安装。
 
@@ -27,7 +33,7 @@ pi-maestro-flow 是 **Pi 插件**，用 `pi install` 安装（不是普通 npm �
 npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 
 # 2. 安装或升级插件（pi-maestro-teammate 作为依赖自动安装）
-pi install npm:pi-maestro-flow@0.35.0
+pi install npm:pi-maestro-flow@0.35.1
 
 # 3. 验证 Flow、Teammate 和 Cockpit 均已列出
 pi list
@@ -42,10 +48,12 @@ pi list
 升级会迁移由 Flow 管理的旧 companion 注册路径；同名的**本地开发覆盖会被保留**，并在启动日志中提示，需由用户自行升级或移除。
 
 ```bash
-pi install npm:pi-maestro-flow@<新版本>   # 升级到指定版本
+pi install npm:pi-maestro-flow@0.35.1   # 升级到 npm 最新版
 ```
 
 ## 原生宿主与可选组件
+
+**GitHub 预发布 v0.36.0-rc.1** 可识别新旧两代 Pi-Bolt 的版本输出。Pi-Bolt 1.7.3 内嵌 Pi 1.11.0，运行时按内嵌版本判断能力，而非按开发 SDK 1.12.0 判断。即使使用 Bun 编译的宿主，运行 `loop` 仍需可用的 Node.js。见[宿主兼容说明](/guides/architecture)。
 
 Pi 0.99+ 使用宿主原生工具发现、模型/classifier、MCP 和键盘能力；原生 API 缺失时不会启动第二套 legacy runtime。MCP 用 `/mcp` 与 `/mcp login <name>`；旧配置须先禁用 `builtin:mcp`，再运行 `/maestro-mcp-migrate` 预览并批准迁移，完成后恢复原生管理器。
 
@@ -93,13 +101,13 @@ pi list                # 三个插件均已列出
 更新核心 `pi-coding-agent` 后启动时若报 `TypeError: Cannot read properties of undefined (reading 'runtime')`（`model-registry.js` 的 `refresh` 中），多半是**本地旧版 teammate 覆盖被保留**：启动日志会出现 `Preserved local companion override for pi-maestro-teammate: ...`。修复：
 
 ```bash
-# 方式 A：同步到 0.35.0 的 companion 版本
+# 方式 A：同步到 npm 版 Flow 0.35.1 的 companion 版本
 cd /mnt/c/Users/<用户名>          # Windows: cd C:\Users\<用户名>
-npm install pi-maestro-teammate@2.10.1 pi-cockpit@0.24.5
+npm install pi-maestro-teammate@2.10.2 pi-cockpit@0.24.5
 
 # 方式 B：删除本地覆盖，交给 flow 统一管理
 rm -rf node_modules/pi-maestro-teammate node_modules/pi-cockpit
-pi install npm:pi-maestro-flow@0.35.0
+pi install npm:pi-maestro-flow@0.35.1
 ```
 
 升级的 companion 包与核心版本不匹配时同样会导致该崩溃（旧版扩展分离调用核心 `refresh()` 方法，`this` 绑定丢失）。确保 teammate ≥ 1.7.1 或直接使用最新版。

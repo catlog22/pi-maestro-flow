@@ -5,7 +5,20 @@ icon: "🔄"
 
 这里记录 pi maestro flow 套件从上一稳定版本到当前版本的用户可见变化、行为调整、问题修复和升级要求。
 
-> **当前版本：v0.35.0 — Refine 远程镜像与运行时修复。** Node.js 最低 22.19.0，Pi 验证基线 0.99.0，引擎要求 `maestro-flow >=0.5.91` 不变。既有原生实测限 Windows x64 / Node 22.22，最低 Node 与 macOS/Linux 未验证；不声明全平台或远程客户端就绪。历史版本记录与安装命令保留原值；发布证据见仓库 RELEASE.md。
+> **[GitHub 预发布 v0.36.0-rc.1](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0-rc.1)** 仅提供 4 个本地打包的 `.tgz` 附件，未发布到 npm。**GitHub Latest 与 npm 最新版仍为 v0.35.1**。Node.js ≥ 22.19.0，`maestro-flow >=0.5.91`；历史版本及安装命令保留原值。
+
+## v0.36.0-rc.1 — Pi 与 Pi-Bolt 兼容（GitHub 预发布）
+
+- **附件**：Flow **0.36.0-rc.1**、Teammate **2.10.3-rc.1**、Cockpit **0.24.6-rc.1**、Settings Core **0.2.4-rc.1**。请从上方 GitHub 预发布下载，以下 npm 命令不安装此预发布版本。
+- **宿主**：开发 SDK 为 Pi **1.12.0**。兼容新旧两代 Pi-Bolt 的版本输出，按内嵌 Pi 版本判断能力（Pi-Bolt **1.7.3** 内嵌 Pi **1.11.0**）；Pi 0.87–0.98 仍受旧版门控。渲染时不修改只读帧，主屏滚动和原生通知由宿主管理。保留原生 `/theme` 和 `/usage`，Bolt 上用 `/cockpit-usage` 查看 Cockpit 用量。
+- **运行时**：遵循宿主的上下文压缩校验和 Shell `argv` / `env` / `stdin` 传输约定。`loop` 需要可用的 Node.js；父进程退出时保留进行中任务的归属。合入 #48：OpenCodeReview（OCR）不再覆盖保留的请求头，并限制恢复范围。
+- **发布门禁**：`test:release` 未通过（Teammate 阶段有失败），完整发布验证未完成。维护者选择仅提供 GitHub 预发布。
+- **验证范围**：仅在 macOS arm64 / Node 22.22.0 上做了定向验证；Windows 仅模拟，未验证最低 Node、全平台兼容性或线上模型。
+
+## v0.35.1 — 恢复与运行时稳定性（npm 最新版）
+
+- Flow **0.35.1**、Teammate **2.10.2**、Cockpit **0.24.5**、Settings Core **0.2.3**。改进有界会话历史检索、压缩后恢复与续跑、Teammate 子进程交互及子进程 Node.js 路径解析。
+- npm 安装或升级：`pi install npm:pi-maestro-flow@0.35.1`。升级前关闭 Pi，完成后重启。
 
 ## v0.35.0 — Refine 远程镜像与运行时修复
 

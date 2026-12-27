@@ -5,18 +5,22 @@ icon: "🚀"
 
 10 分钟了解 Maestro Flow 的核心功能和使用方法。完整安装步骤见[安装与初始化](/guides/install)。
 
-> 当前版本为 **v0.35.0 — Refine 远程镜像与运行时修复**，套件为 Flow 0.35.0、Teammate 2.10.1、Cockpit 0.24.5；可选 Refine 镜像不替代本地 TUI 权威。详细变化、fork 来源及验证限制见[更新日志](/guides/changelog)。最低 Node 与 macOS/Linux 原生兼容性仍未验证，不代表全平台验收。
+> **[GitHub 预发布 v0.36.0-rc.1](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0-rc.1)**：仅在 GitHub 提供 4 个本地打包的 `.tgz` 附件（Flow 0.36.0-rc.1、Teammate 2.10.3-rc.1、Cockpit 0.24.6-rc.1、Settings Core 0.2.4-rc.1），未发布到 npm。GitHub 的 Latest 仍为 v0.35.1。
+>
+> **npm 最新版**：Flow 0.35.1、Teammate 2.10.2、Cockpit 0.24.5、Settings Core 0.2.3。以下命令安装的是 npm 版。兼容性与验证范围见[更新日志](/guides/changelog)。
+
+GitHub 预发布版的开发 SDK 为 Pi 1.12.0；Pi-Bolt 1.7.3 内嵌的是 Pi 1.11.0。
 
 ---
 
 ## 1. 安装
 
 ```bash
-# 1. 前置：Node.js ≥ 22.19.0；Pi 验证基线 0.99.0（legacy 0.87–0.98 版本门控兼容）
+# 1. 前置：Node.js ≥ 22.19.0；Pi 0.87–0.98 仅走版本门控的旧版兼容路径
 npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 
 # 2. 安装或升级插件（teammate 与 cockpit 自动随附）
-pi install npm:pi-maestro-flow@0.35.0
+pi install npm:pi-maestro-flow@0.35.1
 
 # 3. 验证 Flow、Teammate 与 Cockpit 均已列出
 pi list

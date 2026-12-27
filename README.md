@@ -75,15 +75,19 @@ teammate({
 
 pi-maestro-flow 是 **Pi 插件**，用 `pi install` 安装（不是普通 npm 依赖）。只需一条命令即可获得全套件：Flow 会作为安装入口自动拉取并注册其余扩展与依赖。
 
-> **v0.35.0 — Refine 远程镜像与运行时修复：** Flow 0.35.0、Teammate 2.10.1、Cockpit 0.24.5；其他包不变。可选 Refine 镜像保留本地 TUI 权威，Plan 草稿提交后才报告 applied；另含工具 schema 兼容、原生 Bun 宿主 IPC、ChatGPT/Codex 配额隔离及 Flow Git 轮询修复。见[更新日志](docs-site/src/content/docs/guides/changelog.md)与 [RELEASE.md](RELEASE.md)。
+> **[GitHub 预发布 v0.36.0-rc.1](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0-rc.1)**：仅在 GitHub 提供 4 个本地打包的 `.tgz` 附件（Flow 0.36.0-rc.1、Teammate 2.10.3-rc.1、Cockpit 0.24.6-rc.1、Settings Core 0.2.4-rc.1），未发布到 npm。GitHub 的 Latest 仍为 v0.35.1。
+>
+> **npm 最新版**：Flow 0.35.1、Teammate 2.10.2、Cockpit 0.24.5、Settings Core 0.2.3。以下命令安装的是 npm 版。详见[更新日志](docs-site/src/content/docs/guides/changelog.md)。
 
-> **v0.34.0 基线：** 浏览器 WebM 录制与演示、压缩摘要优化与进度、Teammate 路由与 Monitor 生命周期订阅、Cockpit 视口/终端稳定性及有界重试与输出；套件为 Flow 0.34.0、Backends 0.1.7、Teammate 2.10.0、Cockpit 0.24.4，其余包不变。引擎要求仍为 `maestro-flow >=0.5.91`，上游最新/本地版本为 0.5.92（非精确 pin）。录制需支持 VP8/WebM 的 FFmpeg，关闭 tab 后视频产物保留。四个 `@dyw1234` fork 的身份、许可及验证范围见 [RELEASE.md](RELEASE.md)。原生验证限 Windows x64 / Node 22.22；最低 Node 与 macOS/Linux 未验证，不代表全平台兼容或整个依赖图无漏洞。
+> **历史基线（仅 v0.34.0）：** 浏览器 WebM 录制与演示、压缩摘要优化与进度、Teammate 路由与 Monitor 生命周期订阅、Cockpit 视口/终端稳定性及有界重试与输出；套件为 Flow 0.34.0、Backends 0.1.7、Teammate 2.10.0、Cockpit 0.24.4，其余包不变。引擎要求仍为 `maestro-flow >=0.5.91`，上游最新/本地版本为 0.5.92（非精确 pin）。录制需支持 VP8/WebM 的 FFmpeg，关闭 tab 后视频产物保留。四个 `@dyw1234` fork 的身份、许可及验证范围见 [RELEASE.md](RELEASE.md)。原生验证限 Windows x64 / Node 22.22；最低 Node 与 macOS/Linux 未验证，不代表全平台兼容或整个依赖图无漏洞。
 
-**前置条件：** [Node.js](https://nodejs.org) ≥ 22.19.0 · [Pi Coding Agent](https://github.com/earendil-works/pi) 0.99.0（验证基线；0.87–0.98 仅走版本门控的 legacy 兼容路径）
+**前置条件：** [Node.js](https://nodejs.org) ≥ 22.19.0 · [Pi Coding Agent](https://github.com/earendil-works/pi)（v0.36.0-rc.1 开发 SDK 1.12.0；Pi-Bolt 1.7.3 内嵌 Pi 1.11.0；Pi 0.87–0.98 保留版本门控的旧版兼容路径）
+
+v0.36.0-rc.1 仅在 macOS arm64 / Node 22.22.0 上做了定向验证；Windows 仅模拟，未验证全平台兼容性或线上模型。
 
 ```bash
 npm install -g --ignore-scripts @earendil-works/pi-coding-agent   # 宿主运行时
-pi install npm:pi-maestro-flow@0.35.0                              # 安装或升级插件（单入口）
+pi install npm:pi-maestro-flow@0.35.1                              # 安装或升级插件（单入口）
 pi list                                                            # 确认 Flow、Teammate 与 Cockpit 均已列出
 ```
 
@@ -131,7 +135,7 @@ Maestro Flow 自动分类意图并路由：**简单任务**直接执行 · **多
 | **[OpenAI Secure MCP Tunnel 安装指南](packages/pi-maestro-flow/optional/OPENAI-TUNNEL-SETUP.md)** | 实验性外部 `tunnel-client`、环境变量引用、managed-forward MCP access、验证与回滚 |
 | **[Gateway 命令与 MCP 工具边界](docs/gateway-command-mcp-tool-design.md)** | `/gateway` 管理面、Gateway MCP 控制面与模型侧 `mcp` 工具的职责划分 |
 | **[多设备 Fabric 架构](docs/fabric/README.md)** | Endpoint-first、connection-first 的目标架构及 `pi-maestro-fabric-core` Phase 1 契约基线 |
-| **[发布说明](RELEASE.md)** | v0.35.0：Refine 远程镜像、宿主 IPC 与配额/Git 轮询修复 |
+| **[发布说明](RELEASE.md)** | GitHub 预发布 v0.36.0-rc.1：Pi 与 Pi-Bolt 兼容；npm v0.35.1：恢复与运行时稳定性 |
 | **[浏览器桥接安装指南](packages/pi-maestro-flow/optional/BROWSER-BRIDGE-SETUP.md)** | 多监听器、NONE/paired、显式通道、共享登录态与排障 |
 | **[更新说明](docs/UPDATES.md)** | 历史提交变更记录 |
 | **[新特性使用说明](docs/new-features-usage.md)** | Vision 委托 · 终端标题 · Mailbox · observe watch · self-evolve 快速上手 |

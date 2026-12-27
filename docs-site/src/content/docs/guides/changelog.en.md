@@ -5,7 +5,20 @@ icon: "🔄"
 
 This page records user-visible features, behavior changes, fixes, and upgrade requirements from the previous stable release to the current version of the pi maestro flow suite.
 
-> **Current version: v0.35.0 — Remote Refine Mirror & Runtime Fixes.** Node.js minimum 22.19.0, Pi 0.99.0 baseline and `maestro-flow >=0.5.91` remain unchanged. Existing native checks cover Windows x64 / Node 22.22 only; minimum Node and macOS/Linux remain unverified. No cross-platform or remote-client readiness claim is made. Historical versions/install commands retain their original values; publication evidence belongs in repository RELEASE.md.
+> **[GitHub Pre-release v0.36.0-rc.1](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0-rc.1)** provides four locally packed `.tgz` assets only. It was not published to npm. **GitHub Latest and the latest npm release remain v0.35.1.** Node.js ≥ 22.19.0 and `maestro-flow >=0.5.91` are required. Historical versions and install commands are preserved below.
+
+## v0.36.0-rc.1 — Pi and Pi-Bolt compatibility (GitHub Pre-release)
+
+- **Assets:** Flow **0.36.0-rc.1**, Teammate **2.10.3-rc.1**, Cockpit **0.24.6-rc.1**, and Settings Core **0.2.4-rc.1**. Download them from the GitHub Pre-release above. The npm commands below do not install this pre-release.
+- **Hosts:** The development SDK is Pi **1.12.0**. Maestro recognizes both generations of Pi-Bolt version reporting and gates capabilities on the embedded Pi version (Pi-Bolt **1.7.3** embeds Pi **1.11.0**). Legacy Pi 0.87–0.98 remains version-gated. Rendering leaves read-only frames intact and uses host-managed main-screen scrolling and native notifications. Native `/theme` and `/usage` are preserved; use `/cockpit-usage` for Cockpit on Bolt.
+- **Runtime:** Maestro respects host compaction validation and the shell’s `argv`, `env`, and `stdin` transports. `loop` needs an available Node.js executable and preserves ownership of in-flight work when the parent exits. PR #48 preserves reserved OpenCodeReview (OCR) headers and limits resume scope.
+- **Release gate:** `test:release` did not pass (failures in the Teammate stage), so release verification is incomplete. The maintainer chose to offer this build as a GitHub Pre-release only.
+- **Verification:** Targeted checks ran on macOS arm64 / Node 22.22.0. Windows was simulated only. Minimum Node, cross-platform compatibility, and live models were not verified.
+
+## v0.35.1 — Recovery and runtime reliability (latest on npm)
+
+- Flow **0.35.1**, Teammate **2.10.2**, Cockpit **0.24.5**, and Settings Core **0.2.3**. Improves bounded session-history searches, post-compaction recovery and continuation, Teammate subprocess interaction, and Node.js executable resolution for child processes.
+- Install or upgrade from npm: `pi install npm:pi-maestro-flow@0.35.1`. Close Pi first and restart afterward.
 
 ## v0.35.0 — Remote Refine Mirror & Runtime Fixes
 

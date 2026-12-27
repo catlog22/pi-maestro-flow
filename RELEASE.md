@@ -1,3 +1,83 @@
+# v0.36.0-rc.1 — Pi 1.12 & Pi-Bolt Compatibility
+
+**GitHub pre-release only.** The full release test gate did not pass. This
+candidate is for testing; GitHub Latest and npm remain at **v0.35.1**.
+Download the four `.tgz` assets together. None of the RCs was published to npm.
+
+## Changes since v0.35.1
+
+- **Pi 1.12:** align the four development SDK pins while retaining optional
+  host-provided peers. Respect read-only render buffers and overlay invalidation.
+  Cockpit keeps hidden rows stable on the new main screen without replaying
+  stale scrollback during a full redraw (`pi-cockpit/src/viewport-stability.ts`,
+  +235/−119). Cache-miss settings preserve other notices; quiet image reads show
+  when the model received a placeholder.
+- **Pi-Bolt:** detect the embedded Pi version in both CLI banner formats before
+  enabling native child tools, RPC and virtual routers
+  (`pi-maestro-teammate/src/runs/native-child.ts`, +18/−2). Unverified and
+  prerelease versions stay unsupported. Bolt keeps `/theme` and `/usage`;
+  use `/cockpit-usage` for the Cockpit selector unless a different custom name
+  is configured. When Bolt bundles compaction, the host validates requests;
+  the existing arbitration rules still apply.
+- **Shell:** `bash_bg` and `loop` honor the SDK's argument, environment and
+  stdin transports. A shell loop can finish an in-flight run after quit without
+  starting it twice (`pi-maestro-flow/src/tools/loop.ts`, +120/−72). Keep
+  `node` on `PATH` when using shell loops with a standalone Bolt executable.
+- **OpenCodeReview:** respect the SDK's reserved User-Agent header and require
+  the original commit or range when resuming a review (#48,
+  `pi-maestro-flow/src/tools/ocr-review.ts`, +4/−3).
+
+Before release metadata, `v0.35.1..f366c2db` contains four commits across
+42 files (+2,565/−8,879, including the workspace lockfile).
+
+## Versions and installation
+
+| Package | GitHub version | Files | Packed / unpacked bytes | Tarball SHA-1 |
+|---|---|---:|---:|---|
+| pi-maestro-settings-core | 0.2.4-rc.1 | 20 | 24103 / 76157 | `1c0503cd92c4927b247524a98497455eec2458c2` |
+| pi-maestro-teammate | 2.10.3-rc.1 | 492 | 1243698 / 5556487 | `a08e69b25b0558805c658c750a785ca1210f670c` |
+| pi-cockpit | 0.24.6-rc.1 | 115 | 333206 / 1228413 | `844962828a9d67e650b8615e4a1978126c865d60` |
+| pi-maestro-flow | 0.36.0-rc.1 | 952 | 3355757 / 13010861 | `0a88d39bcfafd181021800e9cea645b84b981b5c` |
+
+The remaining nine workspaces are unchanged. Node.js **22.19.0+** is required.
+The `maestro-flow >=0.5.91` dependency range includes 0.5.93.
+
+Download all four assets to one empty directory. With Pi 1.12 installed, try
+this build without replacing your configured plugins:
+
+```bash
+npm install --ignore-scripts --legacy-peer-deps --omit=optional --no-save ./pi-maestro-settings-core-0.2.4-rc.1.tgz ./pi-maestro-teammate-2.10.3-rc.1.tgz ./pi-cockpit-0.24.6-rc.1.tgz ./pi-maestro-flow-0.36.0-rc.1.tgz
+pi --no-extensions -e ./node_modules/pi-maestro-teammate -e ./node_modules/pi-maestro-flow -e ./node_modules/pi-cockpit
+```
+
+This is a one-session preview. It does not run the Flow setup scripts or
+install optional native components. Avoid mixing these packages with older
+local overrides. If you already load Maestro through Pi settings, use a fresh
+`PI_CODING_AGENT_DIR` for the preview.
+
+## Verification and limits
+
+- **Release gate not passed:** the serial `npm run test:release` run stopped
+  in Teammate (2,697 passed, 15 failed, 2 cancelled, 4 skipped). The Pi 1.12
+  custom-message test fixture was then updated and its failing case passed
+  in isolation. Other failures remain unresolved, including launcher and CLI
+  paths, control-center interaction, broker timing, retry and delivery behavior,
+  and public API and schema expectations. Later stages did not run as part of
+  that gate. This candidate is not a stable release.
+- **RC artifacts:** all four tarballs passed local publish dry-runs. Installing
+  these exact files in an empty directory and loading all three plugins with
+  Pi 1.12.0 returned the expected RPC commands and exited cleanly after EOF.
+  The docs site built successfully. Versions and dependency ranges were checked
+  across all 13 workspaces.
+- **Targeted checks:** macOS arm64, Node 22.22.0, Pi 1.12.0 and Pi-Bolt 1.7.3
+  (embedded Pi 1.11.0). Covered local fixture-backed physical and virtual
+  child dispatch, native RPC, rendering, shell execution and handoff, and
+  Ask/Plan/Refine and Desktop target compatibility. The Windows SDK transport
+  branches were simulated with Bash on macOS. Two Windows-specific Shell
+  tests were not run. No live provider or Windows hardware validation is claimed.
+
+---
+
 # v0.35.1 — Recovery and Runtime Reliability
 
 ## Overview

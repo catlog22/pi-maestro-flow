@@ -19,9 +19,16 @@ icon: "🏗️"
 
 > 简言之：**flow 负责「编排与知识」，teammate 负责「并行执行」，cockpit 负责「看见」**。
 
+## GitHub 预发布 v0.36.0-rc.1 的宿主兼容性
+
+开发 SDK 为 **Pi 1.12.0**，不是最低宿主版本。Maestro 识别新旧两代 Pi-Bolt 的版本输出，按内嵌 Pi 版本启用原生能力：例如 Pi-Bolt 1.7.3 内嵌 Pi 1.11.0，不能用 Bolt 版本号代替 Pi 版本号。
+
+- TUI 以只读方式渲染宿主帧，主屏滚动交给宿主；使用原生通知，由宿主校验上下文压缩。命令归属见 [Cockpit](/guides/cockpit)。
+- Shell 按宿主约定通过 `argv`、`env` 或 `stdin` 传递命令。`loop` 需要可用的 Node.js；父进程退出时保留进行中任务的归属。
+
 ## Pi 原生宿主归属（v0.31.3）
 
-验证基线为 **Pi 0.99.0**；0.87–0.98 legacy 兼容严格版本门控，optional host peer `*` 范围不变。Pi 0.99+ 管理工具 loadout/`tool_search`、模型与 classifier runtime、MCP 和键盘能力。Maestro 只装饰自己注册的 namespace/exposure，尊重 CLI allowlist/禁用设置；缺少原生 API 不会启动第二套 legacy runtime。
+v0.31.3 的验证基线为 **Pi 0.99.0**；0.87–0.98 legacy 兼容严格版本门控，optional host peer `*` 范围不变。Pi 0.99+ 管理工具 loadout/`tool_search`、模型与 classifier runtime、MCP 和键盘能力。Maestro 只装饰自己注册的 namespace/exposure，尊重 CLI allowlist/禁用设置；缺少原生 API 不会启动第二套 legacy runtime。
 
 MCP 使用原生 `/mcp` 与 `/mcp login <name>`；旧配置迁移前先禁用 `builtin:mcp`，用 `/maestro-mcp-migrate` 预览并批准，再恢复原生管理器。不能无损映射的配置会阻止迁移，而非静默丢弃。
 

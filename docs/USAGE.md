@@ -53,19 +53,23 @@
 | 组件 | 版本要求 |
 |------|---------|
 | Node.js | ≥ 22.19.0 |
-| [Pi Coding Agent](https://github.com/earendil-works/pi) | 0.99.0 验证基线；0.87–0.98 版本门控 legacy 兼容 |
+| [Pi Coding Agent](https://github.com/earendil-works/pi) | v0.36.0-rc.1 开发 SDK 1.12.0；Pi-Bolt 1.7.3 内嵌 Pi 1.11.0；Pi 0.87–0.98 保留版本门控的旧版兼容路径 |
 
 > [Maestro Flow](https://github.com/catlog22/maestro-flow)（知识系统）作为依赖随插件自动安装，无需单独前置安装。
 
 ### 安装
 
-> **v0.35.0 — Refine 远程镜像与运行时修复：** Flow 0.35.0、Teammate 2.10.1、Cockpit 0.24.5；其他包不变。可选 Refine 镜像保留本地 TUI 权威，Plan 草稿提交后才报告 applied；另含工具 schema 兼容、原生 Bun 宿主 IPC、ChatGPT/Codex 配额隔离及 Flow Git 轮询修复。见[更新日志](../docs-site/src/content/docs/guides/changelog.md)与 [RELEASE.md](../RELEASE.md)。
+> **[GitHub 预发布 v0.36.0-rc.1](https://github.com/catlog22/pi-maestro-flow/releases/tag/v0.36.0-rc.1)**：仅在 GitHub 提供 4 个本地打包的 `.tgz` 附件（Flow 0.36.0-rc.1、Teammate 2.10.3-rc.1、Cockpit 0.24.6-rc.1、Settings Core 0.2.4-rc.1），未发布到 npm。GitHub 的 Latest 仍为 v0.35.1。
+>
+> **npm 最新版**：Flow 0.35.1、Teammate 2.10.2、Cockpit 0.24.5、Settings Core 0.2.3。以下命令安装的是 npm 版。详见[更新日志](../docs-site/src/content/docs/guides/changelog.md)。
 
-> **v0.34.0 基线：** Flow 0.34.0、Backends 0.1.7、Teammate 2.10.0、Cockpit 0.24.4，其余包不变；引擎仍为 `maestro-flow >=0.5.91`（上游最新/本地 0.5.92，非精确 pin）。fork 来源与验证范围见 [RELEASE.md](../RELEASE.md)；原生验证限 Windows x64 / Node 22.22，最低 Node 与 macOS/Linux 未验证。
+> **历史基线（仅 v0.34.0）：** Flow 0.34.0、Backends 0.1.7、Teammate 2.10.0、Cockpit 0.24.4，其余包不变；引擎仍为 `maestro-flow >=0.5.91`（上游最新/本地 0.5.92，非精确 pin）。fork 来源与验证范围见 [RELEASE.md](../RELEASE.md)；原生验证限 Windows x64 / Node 22.22，最低 Node 与 macOS/Linux 未验证。
+
+v0.36.0-rc.1 仅在 macOS arm64 / Node 22.22.0 上做了定向验证；Windows 仅模拟，未验证全平台兼容性或线上模型。
 
 ```bash
 # 安装或升级（pi-maestro-teammate 作为依赖自动安装）
-pi install npm:pi-maestro-flow@0.35.0
+pi install npm:pi-maestro-flow@0.35.1
 
 # 验证 Flow、Teammate 和 Cockpit 均已列出，然后重启 Pi 或 reload extensions
 pi list
@@ -1363,7 +1367,7 @@ teammate({ tasks: [{ agent: "general", context: "fresh", prompt: "PURPOSE: 读�
 
 ```bash
 # ─── 安装 ───
-pi install npm:pi-maestro-flow@0.35.0
+pi install npm:pi-maestro-flow@0.35.1
 
 # ─── 知识 ───
 maestro search "查询" --code
